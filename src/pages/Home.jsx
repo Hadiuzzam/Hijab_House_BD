@@ -1,0 +1,258 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import {
+  ArrowRight,
+  Truck,
+  Banknote,
+  Headphones,
+  ChevronRight,
+} from '../components/icons'
+import { getCategories, getHero, listProducts } from '../services/catalog'
+import CatalogImage from '../components/CatalogImage'
+import { ProductGrid } from '../components/ProductCard'
+
+const sections = [
+  ['New Arrivals', 'নতুন কালেকশন', 'newArrival', 8],
+  ['Best Selling', 'জনপ্রিয় কালেকশন', 'bestSeller', 4],
+  ['Featured Products', 'বাছাই করা কালেকশন', 'featured', 4],
+  ['Special Offers', 'বিশেষ অফার', 'offers', 4],
+]
+
+function DeferredCollection({ products }) {
+  const ref = useRef(null)
+  const [visible, setVisible] = useState(
+    () => !('IntersectionObserver' in window),
+  )
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) {
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '360px 0px' },
+    )
+    observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className={visible ? '' : 'deferred-collection'}>
+      {visible && <ProductGrid products={products} />}
+    </div>
+  )
+}
+
+export default function Home() {
+  const [data, setData] = useState(null)
+  const [hero, setHero] = useState(null)
+  const [error, setError] = useState(false)
+  const settings = useOutletContext()
+  useEffect(() => {
+    let active = true
+    getHero()
+      .then((banner) => {
+        if (active) setHero(banner)
+      })
+      .catch(() => {})
+    Promise.all([
+      getCategories(),
+      ...sections.map((section) =>
+        listProducts({ collection: section[2], limit: section[3] }),
+      ),
+    ])
+      .then(async ([categories, ...results]) => {
+        const browse = results.some((result) => result.items.length)
+          ? []
+          : (await listProducts({ limit: 8 })).items
+        if (active) setData({ categories, results, browse })
+      })
+      .catch(() => {
+        if (active) setError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+  const destination = hero?.ctaUrl || '/shop'
+  const external = /^https:\/\//i.test(destination)
+  const internal = /^\/(?![\\/])/.test(destination) ? destination : '/shop'
+  return (
+    <>
+      <section className="container hero-wrap">
+        <div className="hero">
+          <div className="hero-content">
+            <div className="hero-kicker">
+              <span /> MODEST FASHION, REFINED
+            </div>
+            <h1>
+              {hero?.heading || (
+                <>
+                  Grace in every
+                  <br className="desktop-break" /> <em>little detail.</em>
+                </>
+              )}
+            </h1>
+            <p>
+              {hero?.description ||
+                'আভিজাত্য, শালীনতা ও আত্মবিশ্বাসের এক অনন্য প্রকাশ।'}
+            </p>
+            {external ? (
+              <a
+                className="button button-primary hero-button"
+                href={destination}
+              >
+                {hero?.ctaText || 'Explore collection'} <ArrowRight size={19} />
+              </a>
+            ) : (
+              <Link className="button button-primary hero-button" to={internal}>
+                {hero?.ctaText || 'Explore collection'} <ArrowRight size={19} />
+              </Link>
+            )}
+          </div>
+          <div className="hero-image">
+            {hero?.image && (
+              <CatalogImage
+                src={hero.image}
+                alt=""
+                width="1440"
+                height="960"
+                fetchPriority="high"
+                decoding="async"
+              />
+            )}
+          </div>
+        </div>
+      </section>
+      {data?.categories.length > 0 && (
+        <section className="container categories-section">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow">EXPLORE YOUR STYLE</p>
+              <h2>Shop by Category</h2>
+            </div>
+            <Link className="text-link" to="/shop">
+              View all <ChevronRight size={16} />
+            </Link>
+          </div>
+          <div className="category-grid">
+            {data.categories.map((category, index) => (
+              <Link
+                className="category-card"
+                to={`/shop?category=${encodeURIComponent(category.id)}`}
+                key={category.id}
+              >
+                <CatalogImage
+                  src={category.image}
+                  alt=""
+                  width="320"
+                  height="320"
+                  loading={index < 4 ? 'eager' : 'lazy'}
+                />
+                <div>
+                  <h3>{category.name}</h3>
+                  <span lang="bn">{category.bangla}</span>
+                </div>
+                <ChevronRight size={18} />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      {error && (
+        <section className="container empty">
+          <h2>Collection temporarily unavailable</h2>
+          <p>Please try again later.</p>
+        </section>
+      )}
+      {data?.browse.length > 0 && (
+        <section className="container product-section">
+          <div className="section-head">
+            <h2>Shop the collection</h2>
+            <Link className="text-link" to="/shop">
+              View all <ChevronRight size={16} />
+            </Link>
+          </div>
+          <ProductGrid products={data.browse} eagerCount={4} />
+        </section>
+      )}
+      {data &&
+        !data.browse.length &&
+        !data.results.some((result) => result.items.length) && (
+          <section className="container empty">
+            <h2>Our collection is being prepared</h2>
+            <p>Check back when the catalog becomes available.</p>
+            <Link className="button button-outline" to="/contact">
+              Contact us
+            </Link>
+          </section>
+        )}
+      {data &&
+        sections.map(
+          ([heading, bangla, collection], index) =>
+            data.results[index].items.length > 0 && (
+              <section
+                className={`container product-section ${collection === 'offers' ? 'offers-section' : ''}`}
+                key={collection}
+              >
+                <div className="section-head">
+                  <div>
+                    <p className="eyebrow" lang="bn">
+                      {bangla}
+                    </p>
+                    <h2>{heading}</h2>
+                  </div>
+                  <Link
+                    className="text-link"
+                    to={`/shop?collection=${collection}`}
+                  >
+                    View all <ChevronRight size={16} />
+                  </Link>
+                </div>
+                {index === 0 ? (
+                  <ProductGrid
+                    products={data.results[index].items}
+                    eagerCount={4}
+                  />
+                ) : (
+                  <DeferredCollection products={data.results[index].items} />
+                )}
+              </section>
+            ),
+        )}
+      <section className="service-section">
+        <div className="container service-grid">
+          <div>
+            <Truck />
+            <span>
+              <strong>Delivery information</strong>
+              <small>
+                {settings.deliveryInformation ||
+                  'Choose your delivery area at checkout'}
+              </small>
+            </span>
+          </div>
+          <div>
+            <Banknote />
+            <span>
+              <strong>Cash on delivery</strong>
+              <small>Pay when your order arrives</small>
+            </span>
+          </div>
+          <div>
+            <Headphones />
+            <span>
+              <strong>Customer support</strong>
+              <small>
+                <Link to="/contact">Contact and wholesale inquiries</Link>
+              </small>
+            </span>
+          </div>
+        </div>
+      </section>
+    </>
+  )
+}
