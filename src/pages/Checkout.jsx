@@ -155,7 +155,6 @@ export default function Checkout() {
                   <option
                     key={area.id}
                     value={area.id}
-                    disabled={area.charge === null}
                   >
                     {area.name}
                     {area.charge !== null ? ` — ${money(area.charge)}` : ''}
@@ -195,7 +194,13 @@ export default function Checkout() {
             </div>
             <div className="summary-line">
               <span>Delivery charge</span>
-              <strong>{displayedCharge == null ? 'Select area' : money(displayedCharge)}</strong>
+              <strong>
+                {!areaId
+                  ? 'Select area'
+                  : displayedCharge == null
+                    ? 'Unavailable'
+                    : money(displayedCharge)}
+              </strong>
             </div>
             <div className="summary-total">
               <span>Total</span>
