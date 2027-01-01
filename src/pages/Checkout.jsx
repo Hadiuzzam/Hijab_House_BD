@@ -239,7 +239,7 @@ function CheckoutForm({ buyNow }) {
               <strong>{displayedCharge == null ? '—' : money(displayedSubtotal + displayedCharge)}</strong>
             </div>
             {error && <p role="alert">{error}</p>}
-            <button className="button button-primary" type="submit" disabled={charge == null || busy}>
+            <button className="button button-primary button-action" type="submit" disabled={charge == null || busy}>
               {busy ? 'অর্ডার হচ্ছে…' : 'অর্ডার করুন'}
             </button>
             <Link className="text-link" to="/contact">

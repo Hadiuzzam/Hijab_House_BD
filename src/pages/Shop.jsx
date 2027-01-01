@@ -7,9 +7,9 @@ import { categoryName } from '../config/store'
 
 const labels = {
   newArrival: 'নতুন পণ্য',
-  bestSeller: 'সবচেয়ে বেশি বিক্রি হয়েছে',
+  bestSeller: 'জনপ্রিয় পণ্য',
   featured: 'বাছাই করা পণ্য',
-  offers: 'বিশেষ অফার',
+  offers: 'সেরা অফার',
 }
 
 export default function Shop() {

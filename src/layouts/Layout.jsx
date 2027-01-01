@@ -12,7 +12,14 @@ import {
   Menu,
   X,
   Phone,
-  ArrowUpRight,
+  House,
+  LayoutGrid,
+  Package,
+  Tag,
+  CheckCircle,
+  Truck,
+  Banknote,
+  Headphones,
   Facebook,
   MessageCircle,
 } from '../components/icons'
@@ -22,7 +29,7 @@ import { getCategories, getSettings } from '../services/catalog'
 import { categoryName, store } from '../config/store'
 import { businessContact } from '../utils/businessContact'
 
-function SearchForm({ onDone }) {
+function SearchForm() {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
   return (
@@ -32,11 +39,10 @@ function SearchForm({ onDone }) {
       onSubmit={(event) => {
         event.preventDefault()
         navigate(`/shop?q=${encodeURIComponent(query.trim())}`)
-        onDone?.()
       }}
     >
       <input
-          aria-label="পণ্য খুঁজুন"
+        aria-label="পণ্য খুঁজুন"
         placeholder="পণ্য খুঁজুন…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -55,10 +61,19 @@ const navigation = [
   ['অফার', '/shop?collection=offers'],
 ]
 
+const mobileLinks = [
+  ['হোম', '/', House],
+  ['সকল পণ্য', '/shop', ShoppingBag],
+  ['নতুন পণ্য', '/shop?collection=newArrival', Package],
+  ['জনপ্রিয় পণ্য', '/shop?collection=bestSeller', CheckCircle],
+  ['অফার', '/shop?collection=offers', Tag],
+  ['সকল ক্যাটাগরি', '/#categories', LayoutGrid],
+]
+
 export default function Layout() {
   const [menu, setMenu] = useState(false)
-  const menuButton = useRef(null)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const drawer = useRef(null)
+  const closeMenu = () => drawer.current?.close()
   const { count } = useCart()
   const [settings, setSettings] = useState(store)
   const contact = businessContact(settings)
@@ -72,11 +87,6 @@ export default function Layout() {
     ...categoryLinks.slice(0, 4),
     navigation[2],
   ]
-  const closeOnEscape = (event) => {
-    if (!menu || event.key !== 'Escape') return
-    setMenu(false)
-    menuButton.current?.focus()
-  }
   useEffect(() => {
     let mounted = true
     getSettings()
@@ -95,8 +105,14 @@ export default function Layout() {
   }, [])
   const location = useLocation()
   useEffect(() => {
-    if (!location.hash) window.scrollTo(0, 0)
-  }, [location.pathname, location.search, location.hash])
+    if (location.hash === '#categories') {
+      const categories = document.getElementById('categories')
+      categories?.focus({ preventScroll: true })
+      categories?.scrollIntoView()
+    } else if (!location.hash) {
+      window.scrollTo(0, 0)
+    }
+  }, [location.pathname, location.search, location.hash, location.key])
   return (
     <>
       <a
@@ -109,43 +125,25 @@ export default function Layout() {
       >
         মূল বিষয়বস্তুতে যান
       </a>
-      <div className="top-strip">
-        <span>{settings.tagline}</span>
-        <Link to="/contact">
-          সহায়তা চান? <ArrowUpRight size={12} />
-        </Link>
-      </div>
-      <header className="header" onKeyDown={closeOnEscape}>
+      <header className="header">
         <div className="container header-main">
           <button
             className="icon-button mobile-menu"
-            ref={menuButton}
-            aria-label={menu ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন'}
+            aria-label="মেনু খুলুন"
             aria-controls="mobile-navigation"
             aria-expanded={menu}
             onClick={() => {
-              setMenu(!menu)
-              setSearchOpen(false)
+              drawer.current.showModal()
+              setMenu(true)
             }}
           >
-            {menu ? <X /> : <Menu />}
+            <Menu />
           </button>
           <Logo settings={settings} />
-          <div className="desktop-search">
+          <div className="header-search">
             <SearchForm />
           </div>
           <div className="header-actions">
-            <button
-              className="icon-button mobile-search-button"
-              aria-label={searchOpen ? 'খোঁজ বন্ধ করুন' : 'পণ্য খুঁজুন'}
-              aria-expanded={searchOpen}
-              onClick={() => {
-                setSearchOpen(!searchOpen)
-                setMenu(false)
-              }}
-            >
-              <Search />
-            </button>
             <Link className="contact-top" to="/contact">
               <Phone size={19} />
               <span>সহায়তা</span>
@@ -182,42 +180,80 @@ export default function Layout() {
             </Link>
           </div>
         </nav>
-        {searchOpen && (
-          <div className="mobile-search container">
-            <SearchForm onDone={() => setSearchOpen(false)} />
-          </div>
-        )}
-        <nav
+        <dialog
+          ref={drawer}
           id="mobile-navigation"
-          className="mobile-nav"
+          className="mobile-drawer"
           aria-label="মোবাইল মেনু"
-          hidden={!menu}
+          onClose={() => setMenu(false)}
+          onClick={(event) => { if (event.target === event.currentTarget) closeMenu() }}
         >
-          <ul aria-label="প্রধান মেনু">
-            {navigation.map(([label, url]) => (
-              <li key={url}>
-                <Link to={url} onClick={() => setMenu(false)}>{label}</Link>
-              </li>
-            ))}
-          </ul>
-          {categoryLinks.length > 0 && (
-            <div className="mobile-nav-categories">
-              <h2 id="mobile-category-heading">পণ্যের ক্যাটাগরি</h2>
-              <ul aria-labelledby="mobile-category-heading">
-                {categoryLinks.map(([label, url]) => (
+          <div className="drawer-content">
+            <div className="drawer-heading">
+              <strong>{settings.name}</strong>
+              <button className="icon-button" type="button" onClick={closeMenu} aria-label="মেনু বন্ধ করুন">
+                <X />
+              </button>
+            </div>
+            <nav aria-label="মোবাইল মেনু">
+              <ul aria-label="প্রধান মেনু">
+                {mobileLinks.map(([label, url, Icon]) => (
                   <li key={url}>
-                    <Link to={url} onClick={() => setMenu(false)}>{label}</Link>
+                    <Link to={url} onClick={closeMenu}><Icon size={18} aria-hidden="true" /> {label}</Link>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-        </nav>
+              {categoryLinks.length > 0 && (
+                <div className="mobile-nav-categories">
+                  <h2 id="mobile-category-heading">পণ্যের ক্যাটাগরি</h2>
+                  <ul aria-labelledby="mobile-category-heading">
+                    {categoryLinks.map(([label, url]) => (
+                      <li key={url}>
+                        <Link to={url} onClick={closeMenu}>{label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="mobile-nav-categories">
+                <h2 id="mobile-contact-heading">সহায়তা</h2>
+                <ul aria-labelledby="mobile-contact-heading">
+                  <li><Link to="/contact" onClick={closeMenu}><Phone size={18} aria-hidden="true" /> যোগাযোগ</Link></li>
+                  {contact.facebookHref && (
+                    <li>
+                      <a href={contact.facebookHref} target="_blank" rel="noopener noreferrer" onClick={closeMenu}>
+                        <Facebook size={18} aria-hidden="true" /> ফেসবুক পেজ
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </nav>
+          </div>
+        </dialog>
       </header>
       <main id="main" tabIndex={-1}>
         <Outlet context={settings} />
       </main>
       <footer className="footer">
+        {location.pathname === '/' && (
+          <div className="service-section">
+            <div className="container service-grid">
+              <div>
+                <Truck />
+                <span><strong>ডেলিভারির তথ্য</strong><small>{settings.deliveryInformation || 'অর্ডারের সময় ডেলিভারি এলাকা বেছে নিন'}</small></span>
+              </div>
+              <div>
+                <Banknote />
+                <span><strong>ক্যাশ অন ডেলিভারি</strong><small>পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন</small></span>
+              </div>
+              <div>
+                <Headphones />
+                <span><strong>সহায়তা</strong><small><Link to="/contact">যোগাযোগ ও পাইকারি কেনাকাটার তথ্য</Link></small></span>
+              </div>
+            </div>
+          </div>
+        )}
         <div className="container footer-grid">
           <div>
             <Logo settings={settings} />
@@ -276,6 +312,12 @@ export default function Layout() {
           <span>বাংলাদেশ · টাকা (৳)</span>
         </div>
       </footer>
+      <nav className="mobile-bottom-nav" aria-label="নিচের মেনু">
+        <NavLink to="/" end><House size={19} aria-hidden="true" /> হোম</NavLink>
+        <NavLink to="/shop"><Package size={19} aria-hidden="true" /> সকল পণ্য</NavLink>
+        <NavLink to="/cart"><ShoppingBag size={19} aria-hidden="true" /> ব্যাগ ({count})</NavLink>
+        <NavLink to="/contact"><Phone size={19} aria-hidden="true" /> যোগাযোগ</NavLink>
+      </nav>
     </>
   )
 }

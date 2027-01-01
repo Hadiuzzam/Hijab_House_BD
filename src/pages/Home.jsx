@@ -1,307 +1,172 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
-import {
-  ArrowRight,
-  Truck,
-  Banknote,
-  Headphones,
-  ChevronRight,
-} from '../components/icons'
-import { getCategories, getHero, listProducts } from '../services/catalog'
+import { Link } from 'react-router-dom'
+import BannerSlider from '../components/BannerSlider'
 import CatalogImage from '../components/CatalogImage'
+import { ChevronRight } from '../components/icons'
 import { ProductGrid } from '../components/ProductCard'
 import { categoryName } from '../config/store'
+import { collectionProducts, getBanners, getCategories, getPublishedProducts } from '../services/catalog'
 
-const sections = [
-  ['নতুন পণ্য', 'নতুন কালেকশন', 'newArrival', 8],
-  ['জনপ্রিয় পণ্য', 'জনপ্রিয় কালেকশন', 'bestSeller', 4],
-  ['বাছাই করা পণ্য', 'বাছাই করা কালেকশন', 'featured', 4],
-  ['বিশেষ অফার', 'বিশেষ অফার', 'offers', 4],
-]
+const sectionSize = 12
 
 function prioritizeVisibleImages(container) {
-  if (!container) return
-  const visibleImages = Array.from(container.querySelectorAll('img')).filter(
-    (image) => {
-      const bounds = image.getBoundingClientRect()
-      return bounds.top < window.innerHeight && bounds.bottom > 0
-    },
-  )
-  if (visibleImages.length) visibleImages[0].fetchPriority = 'high'
-  for (const image of visibleImages) image.loading = 'eager'
+  const visible = Array.from(container?.querySelectorAll('img') ?? []).filter((image) => {
+    const { top, bottom, left, right } = image.getBoundingClientRect()
+    const frame = container.getBoundingClientRect()
+    return top < window.innerHeight && bottom > 0 &&
+      left < Math.min(window.innerWidth, frame.right) && right > Math.max(0, frame.left)
+  })
+  if (visible.length) visible[0].fetchPriority = 'high'
+  for (const image of visible) image.loading = 'eager'
 }
 
-function DeferredCollection({ products }) {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(
-    () => !('IntersectionObserver' in window),
-  )
+function useNearViewport(ref, enabled = true) {
+  const [visible, setVisible] = useState(() => !('IntersectionObserver' in window))
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) {
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '160px 0px' },
-    )
+    if (!enabled || visible) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisible(true)
+    }, { rootMargin: '160px 0px' })
     observer.observe(ref.current)
     return () => observer.disconnect()
-  }, [])
+  }, [ref, enabled, visible])
+  return visible
+}
+
+function ProductShelf({ title, to, products }) {
+  const ref = useRef(null)
+  const visible = useNearViewport(ref)
   useLayoutEffect(() => {
     if (visible) prioritizeVisibleImages(ref.current)
   }, [visible, products])
+
   return (
-    <div ref={ref} className={visible ? '' : 'deferred-collection'}>
-      {visible && <ProductGrid products={products} />}
-    </div>
+    <section className="container product-section">
+      <div className="section-head">
+        <h2>{title}</h2>
+        <Link className="text-link" to={to}>
+          সবগুলো দেখুন <ChevronRight size={16} />
+        </Link>
+      </div>
+      <div ref={ref} className={visible ? '' : 'deferred-collection'}>
+        {visible && <ProductGrid products={products} />}
+      </div>
+    </section>
   )
 }
 
+const categoryPath = ({ id }) => '/shop?category=' + encodeURIComponent(id)
+
 export default function Home() {
   const [categories, setCategories] = useState(null)
-  const categoryGrid = useRef(null)
-  const productAnchor = useRef(null)
-  const [loadProducts, setLoadProducts] = useState(false)
-  const [data, setData] = useState(null)
-  const [hero, setHero] = useState(null)
+  const [banners, setBanners] = useState(null)
+  const [products, setProducts] = useState(null)
   const [error, setError] = useState(false)
-  const settings = useOutletContext()
+  const shortcuts = useRef(null)
+  const productAnchor = useRef(null)
+  const categoryShelves = useRef(null)
+  const loadProducts = useNearViewport(productAnchor, categories !== null && banners !== null)
+
   useEffect(() => {
     let active = true
-    getHero()
-      .then((banner) => {
-        if (active) setHero(banner)
-      })
-      .catch(() => {})
-    getCategories()
-      .then((items) => {
-        if (active) setCategories(items)
-      })
-      .catch(() => {
+    getBanners().then(
+      (items) => { if (active) setBanners(items.filter(({ image }) => image)) },
+      () => { if (active) setBanners([]) },
+    )
+    getCategories().then(
+      (items) => { if (active) setCategories(items) },
+      () => {
         if (active) {
           setCategories([])
           setError(true)
         }
-      })
-    return () => {
-      active = false
-    }
-  }, [])
-  useEffect(() => {
-    if (!categories || loadProducts) return
-    if (!('IntersectionObserver' in window)) {
-      const frame = requestAnimationFrame(() => setLoadProducts(true))
-      return () => cancelAnimationFrame(frame)
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setLoadProducts(true)
-          observer.disconnect()
-        }
       },
-      { rootMargin: '160px 0px' },
     )
-    observer.observe(productAnchor.current)
-    return () => observer.disconnect()
-  }, [categories, loadProducts])
+    return () => { active = false }
+  }, [])
+
   useEffect(() => {
     if (!loadProducts) return
     let active = true
-    Promise.all(
-      sections.map((section) =>
-        listProducts({ collection: section[2], limit: section[3] }),
-      ),
+    getPublishedProducts().then(
+      (items) => { if (active) setProducts(items) },
+      () => { if (active) setError(true) },
     )
-      .then(async (results) => {
-        const browse = results.some((result) => result.items.length)
-          ? []
-          : (await listProducts({ limit: 8 })).items
-        if (active) setData({ results, browse })
-      })
-      .catch(() => {
-        if (active) setError(true)
-      })
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [loadProducts])
+
   useLayoutEffect(() => {
-    prioritizeVisibleImages(categoryGrid.current)
-  }, [categories])
-  const destination = hero?.ctaUrl || '/shop'
-  const external = /^https:\/\//i.test(destination)
-  const internal = /^\/(?![\\/])/.test(destination) ? destination : '/shop'
+    prioritizeVisibleImages(shortcuts.current)
+  }, [categories, banners])
+
+  useLayoutEffect(() => {
+    const shelves = categoryShelves.current
+    if (products && shelves === document.activeElement) shelves.scrollIntoView()
+  }, [products])
+
+  const arrivals = collectionProducts(products ?? [], 'newArrival').slice(0, sectionSize)
+  const offers = collectionProducts(products ?? [], 'offers').slice(0, sectionSize)
+  const byCategory = new Map()
+  for (const product of products ?? []) {
+    if (!byCategory.has(product.category)) byCategory.set(product.category, [])
+    const items = byCategory.get(product.category)
+    if (items.length < sectionSize) items.push(product)
+  }
+
   return (
     <>
-      <section className="container hero-wrap">
-        <div className="hero">
-          <div className="hero-content">
-            <div className="hero-kicker">
-              <span /> শালীন ও মার্জিত পোশাক
-            </div>
-            <h1>
-              {hero?.heading || (
-                <>
-                  প্রতিটি সাজে
-                  <br className="desktop-break" /> <em>মার্জিত সৌন্দর্য</em>
-                </>
-              )}
-            </h1>
-            <p>
-              {hero?.description ||
-                'আভিজাত্য, শালীনতা ও আত্মবিশ্বাসের এক অনন্য প্রকাশ।'}
-            </p>
-            {external ? (
-              <a
-                className="button button-primary hero-button"
-                href={destination}
-              >
-                {hero?.ctaText || 'এখনই কিনুন'} <ArrowRight size={19} />
-              </a>
-            ) : (
-              <Link className="button button-primary hero-button" to={internal}>
-                {hero?.ctaText || 'এখনই কিনুন'} <ArrowRight size={19} />
-              </Link>
-            )}
-          </div>
-          <div className="hero-image">
-            {hero?.image && (
-              <CatalogImage
-                src={hero.image}
-                alt=""
-                width="1440"
-                height="960"
-                fetchPriority="high"
-                decoding="async"
-              />
-            )}
-          </div>
+      <h1 className="sr-only">Hijab House BD</h1>
+      {(banners === null || banners.length > 0) && (
+        <div className="container banner-wrap">
+          {banners ? <BannerSlider banners={banners} /> : <div className="banner-frame" aria-hidden="true" />}
         </div>
-      </section>
+      )}
       {categories?.length > 0 && (
         <section className="container categories-section">
           <div className="section-head">
-            <div>
-              <p className="eyebrow">পছন্দের পণ্য খুঁজুন</p>
-              <h2>ক্যাটাগরি অনুযায়ী পণ্য</h2>
-            </div>
-            <Link className="text-link" to="/shop">
+            <h2>জনপ্রিয় ক্যাটাগরি</h2>
+            <Link className="text-link" to="/#categories">
               সবগুলো দেখুন <ChevronRight size={16} />
             </Link>
           </div>
-          <div className="category-grid" ref={categoryGrid}>
-            {categories.map((category) => (
-              <Link
-                className="category-card"
-                to={`/shop?category=${encodeURIComponent(category.id)}`}
-                key={category.id}
-              >
-                <CatalogImage
-                  src={category.image}
-                  alt=""
-                  width="320"
-                  height="320"
-                  loading="lazy"
-                />
-                <div>
-                  <h3>{categoryName(category)}</h3>
-                </div>
-                <ChevronRight size={18} />
+          <div className="category-strip" ref={shortcuts}>
+            {categories.slice(0, 8).map((category) => (
+              <Link className="category-card" to={categoryPath(category)} key={category.id}>
+                <CatalogImage src={category.image} alt="" width="320" height="320" loading="lazy" />
+                <h3>{categoryName(category)}</h3>
               </Link>
             ))}
           </div>
         </section>
       )}
+      <div ref={productAnchor} />
       {error && (
         <section className="container empty">
           <h2>এখন পণ্য দেখানো যাচ্ছে না</h2>
           <p>কিছুক্ষণ পরে আবার চেষ্টা করুন।</p>
         </section>
       )}
-      {data?.browse.length > 0 && (
-        <section className="container product-section">
-          <div className="section-head">
-            <h2>আমাদের পণ্য দেখুন</h2>
-            <Link className="text-link" to="/shop">
-              সবগুলো দেখুন <ChevronRight size={16} />
-            </Link>
-          </div>
-          <DeferredCollection products={data.browse} />
+      {arrivals.length > 0 && (
+        <ProductShelf title="নতুন পণ্য" to="/shop?collection=newArrival" products={arrivals} />
+      )}
+      {offers.length > 0 && (
+        <ProductShelf title="সেরা অফার" to="/shop?collection=offers" products={offers} />
+      )}
+      {products?.length === 0 && (
+        <section className="container empty">
+          <h2>আমাদের সংগ্রহ তৈরি হচ্ছে</h2>
+          <Link className="button button-outline button-action" to="/contact">যোগাযোগ করুন</Link>
         </section>
       )}
-      {data &&
-        !data.browse.length &&
-        !data.results.some((result) => result.items.length) && (
-          <section className="container empty">
-            <h2>আমাদের সংগ্রহ তৈরি হচ্ছে</h2>
-            <p>নতুন পণ্য দেখতে পরে আবার আসুন।</p>
-            <Link className="button button-outline" to="/contact">
-              যোগাযোগ করুন
-            </Link>
-          </section>
-        )}
-      {data &&
-        sections.map(
-          ([heading, bangla, collection], index) =>
-            data.results[index].items.length > 0 && (
-              <section
-                className={`container product-section ${collection === 'offers' ? 'offers-section' : ''}`}
-                key={collection}
-              >
-                <div className="section-head">
-                  <div>
-                    <p className="eyebrow" lang="bn">
-                      {bangla}
-                    </p>
-                    <h2>{heading}</h2>
-                  </div>
-                  <Link
-                    className="text-link"
-                    to={`/shop?collection=${collection}`}
-                  >
-                    সবগুলো দেখুন <ChevronRight size={16} />
-                  </Link>
-                </div>
-                <DeferredCollection products={data.results[index].items} />
-              </section>
-            ),
-        )}
-      <section className="service-section" ref={productAnchor}>
-        <div className="container service-grid">
-          <div>
-            <Truck />
-            <span>
-              <strong>ডেলিভারির তথ্য</strong>
-              <small>
-                {settings.deliveryInformation ||
-                  'অর্ডারের সময় ডেলিভারি এলাকা বেছে নিন'}
-              </small>
-            </span>
-          </div>
-          <div>
-            <Banknote />
-            <span>
-              <strong>ক্যাশ অন ডেলিভারি</strong>
-              <small>পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন</small>
-            </span>
-          </div>
-          <div>
-            <Headphones />
-            <span>
-              <strong>সহায়তা</strong>
-              <small>
-                <Link to="/contact">যোগাযোগ ও পাইকারি কেনাকাটার তথ্য</Link>
-              </small>
-            </span>
-          </div>
-        </div>
-      </section>
+      <div id="categories" className="category-directory" ref={categoryShelves} tabIndex={-1}>
+        {categories?.map((category) => {
+          const items = byCategory.get(category.id)
+          if (!items?.length) return null
+          return (
+            <ProductShelf key={category.id} title={categoryName(category)} to={categoryPath(category)} products={items} />
+          )
+        })}
+      </div>
     </>
   )
 }

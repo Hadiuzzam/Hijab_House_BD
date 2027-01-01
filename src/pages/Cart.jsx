@@ -88,7 +88,7 @@ export default function Cart() {
               <span>পণ্যের মোট মূল্য</span>
               <strong>{money(subtotal)}</strong>
             </div>
-            <Link className="button button-primary" to="/checkout">
+            <Link className="button button-primary button-action" to="/checkout">
               অর্ডার সম্পন্ন করুন <ArrowRight size={18} />
             </Link>
           </aside>

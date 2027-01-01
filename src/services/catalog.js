@@ -15,6 +15,7 @@ import { bucket, catalogDatabase, root } from './firebase'
 
 const results = new Map()
 const ttl = 3 * 60_000
+const catalogKey = 'published-products'
 const collections = {
   newArrival: 'newArrival',
   bestSeller: 'bestSeller',
@@ -110,7 +111,11 @@ const getPublicPage = (group, filters, cursor, size) =>
       ),
     )
     const items = snapshot.docs.slice(0, size)
-    return { items, nextCursor: snapshot.size > size ? items.at(-1).id : null }
+    return {
+      items,
+      nextCursor: snapshot.size > size ? items.at(-1).id : null,
+      lookahead: snapshot.docs[size],
+    }
   })
 
 async function allPublic(group, filters = []) {
@@ -119,9 +124,38 @@ async function allPublic(group, filters = []) {
   do {
     const page = await getPublicPage(group, filters, cursor, 29)
     items.push(...page.items)
-    cursor = page.nextCursor
+    if (page.lookahead) items.push(page.lookahead)
+    cursor = page.lookahead?.id ?? null
   } while (cursor)
   return items
+}
+
+export const getPublishedProducts = () =>
+  cached(catalogKey, async () => (await allPublic('products')).map(productFrom))
+
+function currentCatalog() {
+  const entry = results.get(catalogKey)
+  return entry?.expires > Date.now() ? entry.promise : null
+}
+
+export function collectionProducts(products, section) {
+  if (section === 'newArrival') {
+    const now = Date.now()
+    const cutoff = now - 7 * 24 * 60 * 60 * 1000
+    const created = (product) => product.createdAt?.toMillis?.() ?? 0
+    return products
+      .filter((product) => created(product) >= cutoff && created(product) <= now)
+      .sort((a, b) => created(b) - created(a))
+  }
+  if (section === 'offers') {
+    const discount = (product) => 1 - product.salePrice / product.price
+    return products
+      .filter((product) => product.salePrice !== null)
+      .sort((a, b) => discount(b) - discount(a))
+  }
+  return Object.hasOwn(collections, section)
+    ? products.filter((product) => product[collections[section]] === true)
+    : products
 }
 
 const displayOrder = (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
@@ -139,8 +173,13 @@ const publicList = (group, file) =>
       .sort(displayOrder),
   )
 export const getCategories = () => publicList('categories', 'thumbnail')
-export const getHero = () =>
-  publicList('banners', 'detail').then((items) => items[0] ?? null)
+export const getBanners = () => publicList('banners', 'detail').then((banners) =>
+  banners.map((banner) => {
+    const version = banner.imageId?.split('/').at(-1)
+    const { width, height } = banner.imageAssets?.[version] ?? {}
+    return { ...banner, ratio: width > 0 && height > 0 ? width / height : undefined }
+  }),
+)
 
 export const getSettings = () =>
   cached('settings', async () => {
@@ -179,6 +218,9 @@ export const getProduct = (id) => {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return Promise.resolve(null)
   return cached('product:' + id, async () => {
     try {
+      const catalog = await currentCatalog()?.catch(() => null)
+      const match = catalog?.find((product) => product.id === id)
+      if (match) return match
       const snapshot = await getDoc(doc(source('products'), id))
       return snapshot.exists() && snapshot.data().active === true
         ? productFrom(snapshot)
@@ -208,11 +250,36 @@ export async function listProducts({
   cursor = null,
   limit: size = 12,
 } = {}) {
+  const search = searchKey(term)
+  const catalog = currentCatalog()
+  const rankedSection = section === 'newArrival' || section === 'offers'
+  if (rankedSection || (catalog && (cursor === null || typeof cursor === 'string'))) {
+    const products = (await (catalog ?? getPublishedProducts())).filter((product) =>
+      (!category || product.category === category) &&
+      (!search || product.searchKeys?.includes(search)),
+    )
+    const ranked = collectionProducts(products, section)
+    if (sort === 'price-asc' || sort === 'price-desc') {
+      const direction = sort === 'price-asc' ? 1 : -1
+      ranked.sort((a, b) =>
+        ((a.salePrice ?? a.price) - (b.salePrice ?? b.price)) * direction ||
+        a.id.localeCompare(b.id),
+      )
+    }
+    const offset = typeof cursor === 'string'
+      ? ranked.findIndex((product) => product.id === cursor) + 1
+      : cursor ?? 0
+    return {
+      items: ranked.slice(offset, offset + size),
+      nextCursor: offset + size < ranked.length
+        ? rankedSection || sort ? offset + size : ranked[offset + size - 1].id
+        : null,
+    }
+  }
   const filters = []
   if (category) filters.push(['category', '==', category])
   if (Object.hasOwn(collections, section))
     filters.push([collections[section], '==', true])
-  const search = searchKey(term)
   if (search) filters.push(['searchKeys', 'array-contains', search])
 
   if (sort === 'price-asc' || sort === 'price-desc') {
