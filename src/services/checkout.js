@@ -1,7 +1,5 @@
 import { storefrontApp } from './firebase'
 
-export const checkoutEnabled =
-  import.meta.env.VITE_CHECKOUT_ENABLED === 'true' && window.isSecureContext
 const pendingKey = 'hhbd-checkout-request'
 let pending
 

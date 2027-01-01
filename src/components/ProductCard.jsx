@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ShoppingBag, Check } from './icons'
 import { money } from '../config/store'
 import { useCart } from '../context/cart'
+import { productLine } from '../utils/productLine'
 import CatalogImage from './CatalogImage'
 
 export function Price({ product }) {
@@ -28,12 +29,17 @@ export default function ProductCard({ product, eager = false }) {
       navigate(url)
       return
     }
+    if (buy) {
+      const item = productLine(product)
+      if (item.stock > 0)
+        navigate('/checkout', { state: { buyNow: { ...item, quantity: 1 } } })
+      return
+    }
     if (!add(product)) {
       navigate('/cart')
       return
     }
-    if (buy) navigate('/checkout')
-    else setAdded(true)
+    setAdded(true)
   }
   return (
     <article className="product-card">

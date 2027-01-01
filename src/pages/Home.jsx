@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
   ArrowRight,
@@ -47,6 +47,8 @@ function DeferredCollection({ products }) {
 }
 
 export default function Home() {
+  const [categories, setCategories] = useState([])
+  const categoryGrid = useRef(null)
   const [data, setData] = useState(null)
   const [hero, setHero] = useState(null)
   const [error, setError] = useState(false)
@@ -58,17 +60,23 @@ export default function Home() {
         if (active) setHero(banner)
       })
       .catch(() => {})
-    Promise.all([
-      getCategories(),
-      ...sections.map((section) =>
+    getCategories()
+      .then((items) => {
+        if (active) setCategories(items)
+      })
+      .catch(() => {
+        if (active) setError(true)
+      })
+    Promise.all(
+      sections.map((section) =>
         listProducts({ collection: section[2], limit: section[3] }),
       ),
-    ])
-      .then(async ([categories, ...results]) => {
+    )
+      .then(async (results) => {
         const browse = results.some((result) => result.items.length)
           ? []
           : (await listProducts({ limit: 8 })).items
-        if (active) setData({ categories, results, browse })
+        if (active) setData({ results, browse })
       })
       .catch(() => {
         if (active) setError(true)
@@ -77,6 +85,18 @@ export default function Home() {
       active = false
     }
   }, [])
+  useLayoutEffect(() => {
+    const grid = categoryGrid.current
+    if (!grid) return
+    const visibleImages = Array.from(grid.querySelectorAll('img')).filter(
+      (image) => {
+        const bounds = image.getBoundingClientRect()
+        return bounds.top < window.innerHeight && bounds.bottom > 0
+      },
+    )
+    if (visibleImages.length) visibleImages[0].fetchPriority = 'high'
+    for (const image of visibleImages) image.loading = 'eager'
+  }, [categories])
   const destination = hero?.ctaUrl || '/shop'
   const external = /^https:\/\//i.test(destination)
   const internal = /^\/(?![\\/])/.test(destination) ? destination : '/shop'
@@ -127,7 +147,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-      {data?.categories.length > 0 && (
+      {categories.length > 0 && (
         <section className="container categories-section">
           <div className="section-head">
             <div>
@@ -138,8 +158,8 @@ export default function Home() {
               View all <ChevronRight size={16} />
             </Link>
           </div>
-          <div className="category-grid">
-            {data.categories.map((category, index) => (
+          <div className="category-grid" ref={categoryGrid}>
+            {categories.map((category) => (
               <Link
                 className="category-card"
                 to={`/shop?category=${encodeURIComponent(category.id)}`}
@@ -150,7 +170,7 @@ export default function Home() {
                   alt=""
                   width="320"
                   height="320"
-                  loading={index < 4 ? 'eager' : 'lazy'}
+                  loading="lazy"
                 />
                 <div>
                   <h3>{category.name}</h3>

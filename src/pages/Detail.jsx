@@ -16,6 +16,7 @@ import { getProduct, listProducts } from '../services/catalog'
 import { Price, ProductGrid } from '../components/ProductCard'
 import CatalogImage from '../components/CatalogImage'
 import { selectionStock } from '../utils/stock'
+import { productLine } from '../utils/productLine'
 import Quantity from '../components/Quantity'
 import { useCart } from '../context/cart'
 import { money } from '../config/store'
@@ -57,7 +58,7 @@ function ProductDetail({ product }) {
     )
     .reduce((sum, item) => sum + item.quantity, 0)
   const available = Math.max(0, stock - inBag)
-  const units = Math.max(1, Math.min(quantity, available))
+  const units = Math.max(1, Math.min(quantity, stock))
   const chooseColor = (value) => {
     setColor(value)
     if (product.variantStock && !selectionStock(product, value, size)) {
@@ -70,9 +71,14 @@ function ProductDetail({ product }) {
     setAdded(false)
   }
   const buy = (immediate) => {
-    if (!add(product, units, color, size)) return
-    if (immediate) navigate('/checkout')
-    else setAdded(true)
+    if (immediate) {
+      if (stock > 0)
+        navigate('/checkout', {
+          state: { buyNow: { ...productLine(product, color, size), quantity: units } },
+        })
+      return
+    }
+    if (add(product, units, color, size)) setAdded(true)
   }
   return (
     <div className="container page">
@@ -177,7 +183,7 @@ function ProductDetail({ product }) {
           )}
           <div className="option-group">
             <strong>Quantity</strong>
-            <Quantity value={units} max={available} onChange={setQuantity} />
+            <Quantity value={units} max={stock} onChange={setQuantity} />
           </div>
           <div className="detail-actions">
             <button
@@ -189,7 +195,7 @@ function ProductDetail({ product }) {
               {added ? 'Added to bag' : 'Add to cart'}
             </button>
             <button
-              disabled={!available}
+              disabled={!stock}
               className="button button-primary"
               onClick={() => buy(true)}
             >

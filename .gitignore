@@ -3,7 +3,6 @@ dist/
 .review-dist/
 .env*
 !.env.example
-!.env.pages
 *.log
 .npm-cache/
 test-results/

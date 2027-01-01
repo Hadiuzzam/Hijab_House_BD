@@ -1,13 +1,20 @@
 import { useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
-import { Banknote, ChevronRight, ShoppingBag, Info } from '../components/icons'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { Banknote, Check, ChevronRight, ShoppingBag, Info } from '../components/icons'
 import { useCart } from '../context/cart'
 import { money } from '../config/store'
 import CatalogImage from '../components/CatalogImage'
-import { checkoutEnabled, normalizePhone, submitOrder } from '../services/checkout'
+import { normalizePhone, submitOrder } from '../services/checkout'
 
 export default function Checkout() {
-  const { items, subtotal, clear } = useCart()
+  const location = useLocation()
+  return <CheckoutForm key={location.key} buyNow={location.state?.buyNow} />
+}
+
+function CheckoutForm({ buyNow }) {
+  const cart = useCart()
+  const items = buyNow ? [buyNow] : cart.items
+  const subtotal = buyNow ? buyNow.price * buyNow.quantity : cart.subtotal
   const settings = useOutletContext()
   const [areaId, setAreaId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,7 +33,7 @@ export default function Checkout() {
 
   async function placeOrder(event) {
     event.preventDefault()
-    if (!checkoutEnabled || charge == null || submitting.current) return
+    if (charge == null || submitting.current) return
     const form = new FormData(event.currentTarget)
     const customer = {
       name: form.get('name').trim(),
@@ -55,7 +62,7 @@ export default function Checkout() {
         { subtotal: displayedSubtotal, deliveryCharge: displayedCharge },
       )
       setOrder(result)
-      clear()
+      if (!buyNow) cart.clear()
     } catch (failure) {
       const { details, code } = failure
       if (code === 'functions/failed-precondition' && details?.reason === 'price-changed') {
@@ -79,24 +86,31 @@ export default function Checkout() {
         <Link to="/cart">Bag</Link>
         <ChevronRight size={14} /> Checkout
       </div>
-      <h1>Checkout</h1>
-      {!order && (!checkoutEnabled || !canDeliver) && (
+      {!order && <h1>Checkout</h1>}
+      {!order && !canDeliver && (
         <div className="notice">
           <Info size={20} />
-          <span>
-            {!checkoutEnabled
-              ? 'Online checkout is currently unavailable. You can contact the store.'
-              : 'Delivery charges are not configured yet. Please contact the store.'}
-          </span>
+          <span>Delivery charges are not configured yet. Please contact the store.</span>
         </div>
       )}
       {order ? (
-        <div className="empty" role="status">
-          <h2>Order placed</h2>
-          <p>Order reference {order.orderId}</p>
-          <p>{money(order.total)} · Cash on delivery</p>
-          <Link className="button button-primary" to="/shop">Continue shopping</Link>
-        </div>
+        <section className="confirmation" aria-labelledby="order-success-title">
+          <div className="confirmation-check"><Check size={34} aria-hidden="true" /></div>
+          <div role="status">
+            <h1 id="order-success-title">Thank you for your order!</h1>
+            <p>Your order has been placed successfully.</p>
+          </div>
+          <p>
+            Our customer care team will contact you shortly to confirm your order
+            and delivery details.
+          </p>
+          <dl className="confirmation-details">
+            <div><dt>Order reference</dt><dd>{order.orderId}</dd></div>
+            <div><dt>Order total</dt><dd>{money(order.total)}</dd></div>
+            <div><dt>Payment method</dt><dd>Cash on delivery</dd></div>
+          </dl>
+          <Link className="button button-primary" to="/shop">Continue Shopping</Link>
+        </section>
       ) : !items.length ? (
         <div className="empty">
           <ShoppingBag size={42} />
@@ -183,6 +197,9 @@ export default function Checkout() {
                 />
                 <span>
                   {item.name}
+                  {(item.color || item.size) && (
+                    <small>{[item.color, item.size].filter(Boolean).join(' · ')}</small>
+                  )}
                   <small>Qty {item.quantity}</small>
                 </span>
                 {!currentQuote && <strong>{money(item.quantity * item.price)}</strong>}
@@ -207,8 +224,8 @@ export default function Checkout() {
               <strong>{displayedCharge == null ? '—' : money(displayedSubtotal + displayedCharge)}</strong>
             </div>
             {error && <p role="alert">{error}</p>}
-            <button className="button button-primary" type="submit" disabled={!checkoutEnabled || charge == null || busy}>
-              {busy ? 'Placing order…' : checkoutEnabled ? 'Place order' : 'Checkout unavailable'}
+            <button className="button button-primary" type="submit" disabled={charge == null || busy}>
+              {busy ? 'Placing order…' : 'Place order'}
             </button>
             <Link className="text-link" to="/contact">
               Contact the store

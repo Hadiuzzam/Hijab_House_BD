@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
-import { remainingStock, selectionStock } from '../utils/stock'
+import { remainingStock } from '../utils/stock'
+import { productLine } from '../utils/productLine'
 
 const CartContext = createContext(null)
 const key = 'hhbd-cart-v1'
@@ -41,24 +42,13 @@ export function CartProvider({ children }) {
     color = product.colors[0] || '',
     size = product.sizes[0] || '',
   ) => {
-    const lineId = JSON.stringify([product.id, color, size])
-    const line = {
-      id: product.id,
-      lineId,
-      name: product.name,
-      thumbnail: product.thumbnail,
-      color,
-      size,
-      price: product.salePrice ?? product.price,
-      variantStock: !!product.variantStock,
-      stock: selectionStock(product, color, size),
-    }
+    const line = productLine(product, color, size)
     const sameLine = (item) =>
       item.id === line.id &&
       (item.color || '') === color &&
       (item.size || '') === size
     const available = (cart, existing) =>
-      remainingStock(cart, { ...line, lineId: existing?.lineId ?? lineId }) -
+      remainingStock(cart, { ...line, lineId: existing?.lineId ?? line.lineId }) -
       (existing?.quantity || 0)
     if (available(items, items.find(sameLine)) <= 0) return false
     setItems((current) => {
