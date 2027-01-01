@@ -60,7 +60,7 @@ export default function ProductCard({ product, eager = false }) {
       </Link>
       <div className="product-info">
         <p className={`stock ${product.stock ? '' : 'out'}`}>
-          {product.stock ? 'In stock' : 'Out of stock'}
+          {product.stock ? 'স্টকে আছে' : 'স্টক শেষ'}
         </p>
         <Link className="product-name" to={url}>
           {product.name}
@@ -71,17 +71,17 @@ export default function ProductCard({ product, eager = false }) {
             className="button button-outline card-cart"
             disabled={!product.stock}
             onClick={() => purchase(false)}
-            aria-label={`Add ${product.name} to bag`}
+            aria-label={`${product.name} ব্যাগে যোগ করুন`}
           >
             {added ? <Check size={16} /> : <ShoppingBag size={16} />}
-            <span>{added ? 'Added' : 'Add to cart'}</span>
+            <span>{added ? 'ব্যাগে যোগ হয়েছে' : 'ব্যাগে যোগ করুন'}</span>
           </button>
           <button
             className="button button-primary"
             disabled={!product.stock}
             onClick={() => purchase(true)}
           >
-            Order now
+            অর্ডার করুন
           </button>
         </div>
       </div>

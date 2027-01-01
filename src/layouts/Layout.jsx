@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Link,
   NavLink,
@@ -13,13 +13,14 @@ import {
   X,
   Phone,
   ArrowUpRight,
-  Globe,
+  Facebook,
   MessageCircle,
 } from '../components/icons'
 import Logo from '../components/Logo'
 import { useCart } from '../context/cart'
 import { getCategories, getSettings } from '../services/catalog'
-import { store } from '../config/store'
+import { categoryName, store } from '../config/store'
+import { businessContact } from '../utils/businessContact'
 
 function SearchForm({ onDone }) {
   const [query, setQuery] = useState('')
@@ -35,35 +36,47 @@ function SearchForm({ onDone }) {
       }}
     >
       <input
-        aria-label="Search products"
-        placeholder="Search your favourite style..."
+          aria-label="পণ্য খুঁজুন"
+        placeholder="পণ্য খুঁজুন…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <button aria-label="Search" type="submit">
+      <button aria-label="খুঁজুন" type="submit">
         <Search size={20} />
       </button>
     </form>
   )
 }
 
+const navigation = [
+  ['হোম', '/'],
+  ['সকল পণ্য', '/shop'],
+  ['যোগাযোগ', '/contact'],
+  ['অফার', '/shop?collection=offers'],
+]
+
 export default function Layout() {
   const [menu, setMenu] = useState(false)
+  const menuButton = useRef(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const { count } = useCart()
   const [settings, setSettings] = useState(store)
+  const contact = businessContact(settings)
   const [categories, setCategories] = useState([])
-  const links = [
-    ['Home', '/'],
-    ['Shop All', '/shop'],
-    ...categories
-      .slice(0, 4)
-      .map((category) => [
-        category.name,
-        '/shop?category=' + encodeURIComponent(category.id),
-      ]),
-    ['Contact', '/contact'],
+  const categoryLinks = categories.map((category) => [
+    categoryName(category),
+    '/shop?category=' + encodeURIComponent(category.id),
+  ])
+  const desktopLinks = [
+    ...navigation.slice(0, 2),
+    ...categoryLinks.slice(0, 4),
+    navigation[2],
   ]
+  const closeOnEscape = (event) => {
+    if (!menu || event.key !== 'Escape') return
+    setMenu(false)
+    menuButton.current?.focus()
+  }
   useEffect(() => {
     let mounted = true
     getSettings()
@@ -94,19 +107,21 @@ export default function Layout() {
           document.getElementById('main')?.focus()
         }}
       >
-        Skip to content
+        মূল বিষয়বস্তুতে যান
       </a>
       <div className="top-strip">
         <span>{settings.tagline}</span>
         <Link to="/contact">
-          Need help? <ArrowUpRight size={12} />
+          সহায়তা চান? <ArrowUpRight size={12} />
         </Link>
       </div>
-      <header className="header">
+      <header className="header" onKeyDown={closeOnEscape}>
         <div className="container header-main">
           <button
             className="icon-button mobile-menu"
-            aria-label={menu ? 'Close menu' : 'Open menu'}
+            ref={menuButton}
+            aria-label={menu ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন'}
+            aria-controls="mobile-navigation"
             aria-expanded={menu}
             onClick={() => {
               setMenu(!menu)
@@ -122,7 +137,7 @@ export default function Layout() {
           <div className="header-actions">
             <button
               className="icon-button mobile-search-button"
-              aria-label="Toggle search"
+              aria-label={searchOpen ? 'খোঁজ বন্ধ করুন' : 'পণ্য খুঁজুন'}
               aria-expanded={searchOpen}
               onClick={() => {
                 setSearchOpen(!searchOpen)
@@ -133,22 +148,22 @@ export default function Layout() {
             </button>
             <Link className="contact-top" to="/contact">
               <Phone size={19} />
-              <span>Support</span>
+              <span>সহায়তা</span>
             </Link>
             <Link
               to="/cart"
               className="cart-link"
-              aria-label={`Shopping bag, ${count} items`}
+              aria-label={`শপিং ব্যাগ, ${count}টি পণ্য`}
             >
               <ShoppingBag size={24} strokeWidth={1.7} />
               <span className="cart-count">{count}</span>
-              <span className="cart-label">Bag</span>
+              <span className="cart-label">ব্যাগ</span>
             </Link>
           </div>
         </div>
-        <nav className="desktop-nav" aria-label="Main navigation">
+        <nav className="desktop-nav" aria-label="প্রধান মেনু">
           <div className="container nav-inner">
-            {links.map(([label, url]) => (
+            {desktopLinks.map(([label, url]) => (
               <NavLink
                 key={url}
                 className={
@@ -163,7 +178,7 @@ export default function Layout() {
               </NavLink>
             ))}
             <Link className="offer-nav" to="/shop?collection=offers">
-              Offers
+              অফার
             </Link>
           </div>
         </nav>
@@ -172,18 +187,32 @@ export default function Layout() {
             <SearchForm onDone={() => setSearchOpen(false)} />
           </div>
         )}
-        {menu && (
-          <nav className="mobile-nav" aria-label="Mobile navigation">
-            {links.map(([label, url]) => (
-              <Link key={url} to={url} onClick={() => setMenu(false)}>
-                {label}
-              </Link>
+        <nav
+          id="mobile-navigation"
+          className="mobile-nav"
+          aria-label="মোবাইল মেনু"
+          hidden={!menu}
+        >
+          <ul aria-label="প্রধান মেনু">
+            {navigation.map(([label, url]) => (
+              <li key={url}>
+                <Link to={url} onClick={() => setMenu(false)}>{label}</Link>
+              </li>
             ))}
-            <Link to="/shop?collection=offers" onClick={() => setMenu(false)}>
-              Offers
-            </Link>
-          </nav>
-        )}
+          </ul>
+          {categoryLinks.length > 0 && (
+            <div className="mobile-nav-categories">
+              <h2 id="mobile-category-heading">পণ্যের ক্যাটাগরি</h2>
+              <ul aria-labelledby="mobile-category-heading">
+                {categoryLinks.map(([label, url]) => (
+                  <li key={url}>
+                    <Link to={url} onClick={() => setMenu(false)}>{label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </nav>
       </header>
       <main id="main" tabIndex={-1}>
         <Outlet context={settings} />
@@ -193,39 +222,58 @@ export default function Layout() {
           <div>
             <Logo settings={settings} />
             <p lang="bn">মার্জিত পোশাকে আপনার নিজস্ব সৌন্দর্য।</p>
-            <p>Modest fashion for your everyday moments.</p>
+            <p>প্রতিদিনের জন্য মার্জিত পোশাক।</p>
           </div>
           <div>
-            <h3>Explore</h3>
-            {links.slice(1, -1).map(([label, url]) => (
+            <h3>পণ্য দেখুন</h3>
+            {desktopLinks.slice(1, -1).map(([label, url]) => (
               <Link to={url} key={url}>
                 {label}
               </Link>
             ))}
           </div>
           <div>
-            <h3>Customer care</h3>
-            <Link to="/contact">Contact & support</Link>
-            <Link to="/contact#wholesale">Wholesale inquiries</Link>
-            <Link to="/cart">Shopping bag</Link>
-            <Link to="/checkout">Checkout</Link>
+            <h3>কাস্টমার কেয়ার</h3>
+            <Link to="/contact">যোগাযোগ ও সহায়তা</Link>
+            <Link to="/contact#wholesale">পাইকারি কেনাকাটার তথ্য</Link>
+            <Link to="/cart">শপিং ব্যাগ</Link>
+            <Link to="/checkout">অর্ডার সম্পন্ন করুন</Link>
           </div>
           <div>
-            <h3>Stay connected</h3>
-            <p>Find support and ordering options.</p>
-            <Link to="/contact" className="footer-contact">
-              <MessageCircle size={17} /> WhatsApp & Facebook
-            </Link>
-            <Link to="/contact" className="footer-contact">
-              <Globe size={17} /> Social channels
-            </Link>
+            <h3>যোগাযোগের মাধ্যম</h3>
+            <p>সহায়তা ও অর্ডারের জন্য যোগাযোগ করুন।</p>
+            {contact.phoneHref && (
+              <a className="footer-contact" href={contact.phoneHref}>
+                <Phone size={17} /> {contact.phone}
+              </a>
+            )}
+            {contact.whatsappHref ? (
+              <a className="footer-contact" href={contact.whatsappHref} target="_blank" rel="noopener noreferrer">
+                <MessageCircle size={17} /> WhatsApp
+              </a>
+            ) : (
+              <Link to="/contact" className="footer-contact">
+                <MessageCircle size={17} /> WhatsApp
+              </Link>
+            )}
+            {contact.emailHref && <a href={contact.emailHref}>{contact.email}</a>}
+            {contact.mapHref && (
+              <a href={contact.mapHref} target="_blank" rel="noopener noreferrer">
+                {contact.address || 'মানচিত্রে দেখুন'}
+              </a>
+            )}
+            {contact.facebookHref && (
+              <a className="footer-contact" href={contact.facebookHref} target="_blank" rel="noopener noreferrer">
+                <Facebook size={17} aria-hidden="true" /> ফেসবুক পেজ
+              </a>
+            )}
           </div>
         </div>
         <div className="container footer-bottom">
           <span>
             © {new Date().getFullYear()} {settings.name}
           </span>
-          <span>Bangladesh · BDT ৳</span>
+          <span>বাংলাদেশ · টাকা (৳)</span>
         </div>
       </footer>
     </>

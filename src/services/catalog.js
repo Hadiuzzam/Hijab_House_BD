@@ -78,7 +78,7 @@ function productFrom(snapshot) {
     id,
     stock,
     pictures,
-    name: record.name || record.banglaName,
+    name: record.banglaName?.trim() || record.name,
     colors: record.colors || [],
     sizes: record.sizes || [],
     variants: record.variants || [],

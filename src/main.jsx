@@ -24,7 +24,7 @@ createRoot(document.getElementById('root')).render(
             <Route
               path="shop"
               element={
-                <Suspense fallback={<div className="route-pending" />}>
+                <Suspense fallback={<div className="route-pending" role="status" aria-label="লোড হচ্ছে" />}>
                   <Shop />
                 </Suspense>
               }
@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')).render(
             <Route
               path="product/:id"
               element={
-                <Suspense fallback={<div className="route-pending" />}>
+                <Suspense fallback={<div className="route-pending" role="status" aria-label="লোড হচ্ছে" />}>
                   <Detail />
                 </Suspense>
               }
@@ -40,7 +40,7 @@ createRoot(document.getElementById('root')).render(
             <Route
               path="cart"
               element={
-                <Suspense fallback={<div className="route-pending" />}>
+                <Suspense fallback={<div className="route-pending" role="status" aria-label="লোড হচ্ছে" />}>
                   <Cart />
                 </Suspense>
               }
@@ -48,7 +48,7 @@ createRoot(document.getElementById('root')).render(
             <Route
               path="checkout"
               element={
-                <Suspense fallback={<div className="route-pending" />}>
+                <Suspense fallback={<div className="route-pending" role="status" aria-label="লোড হচ্ছে" />}>
                   <Checkout />
                 </Suspense>
               }
@@ -56,7 +56,7 @@ createRoot(document.getElementById('root')).render(
             <Route
               path="contact"
               element={
-                <Suspense fallback={<div className="route-pending" />}>
+                <Suspense fallback={<div className="route-pending" role="status" aria-label="লোড হচ্ছে" />}>
                   <Contact />
                 </Suspense>
               }
@@ -65,8 +65,8 @@ createRoot(document.getElementById('root')).render(
               path="*"
               element={
                 <div className="container empty">
-                  <h1>Page not found</h1>
-                  <Link to="/">Return home</Link>
+                  <h1>পাতাটি খুঁজে পাওয়া যায়নি</h1>
+                  <Link to="/">হোমে ফিরুন</Link>
                 </div>
               }
             />

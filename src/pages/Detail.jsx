@@ -83,9 +83,9 @@ function ProductDetail({ product }) {
   return (
     <div className="container page">
       <div className="breadcrumb">
-        <Link to="/">Home</Link>
+        <Link to="/">হোম</Link>
         <ChevronRight size={14} />
-        <Link to="/shop">Shop</Link>
+        <Link to="/shop">সকল পণ্য</Link>
         <ChevronRight size={14} />
         <span>{product.name}</span>
       </div>
@@ -96,7 +96,7 @@ function ProductDetail({ product }) {
               src={pictures[selected]?.detail}
               width="600"
               height="600"
-              alt={`${product.name} — view ${selected + 1}`}
+              alt={`${product.name} — ছবি ${selected + 1}`}
               fetchPriority="high"
             />
           </div>
@@ -105,7 +105,7 @@ function ProductDetail({ product }) {
               <button
                 key={picture.detail}
                 className={selected === index ? 'selected' : ''}
-                aria-label={`View image ${index + 1}`}
+                aria-label={`ছবি ${index + 1} দেখুন`}
                 aria-pressed={selected === index}
                 onClick={() => setSelected(index)}
               >
@@ -121,20 +121,20 @@ function ProductDetail({ product }) {
           </div>
         </div>
         <div className="detail-info">
-          <p className="eyebrow">HIJAB HOUSE BD COLLECTION</p>
+          <p className="eyebrow">Hijab House BD সংগ্রহ</p>
           <h1>{product.name}</h1>
           <Price product={product} />
           <p className={`stock ${stock ? '' : 'out'}`}>
             {!stock
-              ? 'Out of stock'
+              ? 'স্টক শেষ'
               : available
-                ? 'In stock'
-                : 'Available stock already in your bag'}
+                ? 'স্টকে আছে'
+                : 'স্টকে থাকা সব পণ্য আপনার ব্যাগে আছে'}
           </p>
           <p className="description">{product.description}</p>
           {product.colors.length > 0 && (
             <div className="option-group">
-              <strong>Color</strong>
+              <strong>রং</strong>
               <div className="option-buttons">
                 {product.colors.map((value) => (
                   <button
@@ -158,7 +158,7 @@ function ProductDetail({ product }) {
           )}
           {product.sizes.length > 0 && (
             <div className="option-group">
-              <strong>Size</strong>
+              <strong>সাইজ</strong>
               <div className="option-buttons">
                 {product.sizes.map((value) => (
                   <button
@@ -182,7 +182,7 @@ function ProductDetail({ product }) {
             </div>
           )}
           <div className="option-group">
-            <strong>Quantity</strong>
+            <strong>পরিমাণ</strong>
             <Quantity value={units} max={stock} onChange={setQuantity} />
           </div>
           <div className="detail-actions">
@@ -192,20 +192,20 @@ function ProductDetail({ product }) {
               onClick={() => buy(false)}
             >
               {added ? <Check size={19} /> : <ShoppingBag size={19} />}{' '}
-              {added ? 'Added to bag' : 'Add to cart'}
+              {added ? 'ব্যাগে যোগ হয়েছে' : 'ব্যাগে যোগ করুন'}
             </button>
             <button
               disabled={!stock}
               className="button button-primary"
               onClick={() => buy(true)}
             >
-              Order now <ArrowRight size={19} />
+              অর্ডার করুন <ArrowRight size={19} />
             </button>
           </div>
           <div className="delivery-box">
             <Truck size={24} />
             <div>
-              <strong>Delivery information</strong>
+              <strong>ডেলিভারির তথ্য</strong>
               {settings.deliveryInformation && (
                 <p>{settings.deliveryInformation}</p>
               )}
@@ -213,7 +213,7 @@ function ProductDetail({ product }) {
                 <p key={area.id}>
                   {area.name}{' '}
                   {area.charge === null
-                    ? '— To be confirmed'
+                    ? '— পরে জানানো হবে'
                     : `— ${money(area.charge)}`}
                 </p>
               ))}
@@ -224,12 +224,12 @@ function ProductDetail({ product }) {
       {related.length > 0 && (
         <section className="product-section">
           <div className="section-head">
-            <h2>You may also like</h2>
+            <h2>এগুলোও আপনার পছন্দ হতে পারে</h2>
             <Link
               className="text-link"
               to={`/shop?category=${product.category}`}
             >
-              View collection <ChevronRight size={16} />
+              সংগ্রহটি দেখুন <ChevronRight size={16} />
             </Link>
           </div>
           <ProductGrid products={related} />
@@ -255,16 +255,16 @@ export default function Detail() {
       active = false
     }
   }, [id])
-  if (data?.id !== id) return <div className="route-pending" />
+  if (data?.id !== id) return <div className="route-pending" role="status" aria-label="পণ্য লোড হচ্ছে" />
   return data.product ? (
     <ProductDetail key={id} product={data.product} />
   ) : (
     <div className="container empty">
       <h1>
-        {data.error ? 'Product could not be loaded' : 'Product unavailable'}
+        {data.error ? 'পণ্যটি লোড করা যায়নি' : 'পণ্যটি পাওয়া যাচ্ছে না'}
       </h1>
       <Link to="/shop" className="button button-primary">
-        Browse collection
+        সকল পণ্য দেখুন
       </Link>
     </div>
   )

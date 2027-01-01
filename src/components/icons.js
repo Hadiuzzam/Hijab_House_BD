@@ -1,10 +1,17 @@
+import createLucideIcon from 'lucide-react/dist/esm/createLucideIcon.mjs'
+
 export { default as Search } from 'lucide-react/icons/search'
 export { default as ShoppingBag } from 'lucide-react/icons/shopping-bag'
 export { default as Menu } from 'lucide-react/icons/menu'
 export { default as X } from 'lucide-react/icons/x'
 export { default as Phone } from 'lucide-react/icons/phone'
 export { default as ArrowUpRight } from 'lucide-react/icons/arrow-up-right'
-export { default as Globe } from 'lucide-react/icons/globe'
+export const Facebook = createLucideIcon('facebook', [
+  ['path', {
+    d: 'M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z',
+    key: 'facebook',
+  }],
+])
 export { default as MessageCircle } from 'lucide-react/icons/message-circle'
 export { default as ArrowRight } from 'lucide-react/icons/arrow-right'
 export { default as Truck } from 'lucide-react/icons/truck'

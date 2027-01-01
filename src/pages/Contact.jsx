@@ -1,63 +1,44 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { businessContact, whatsappUrl } from '../utils/businessContact'
 import {
   Phone,
   MessageCircle,
-  Globe,
+  Facebook,
   Package,
   ChevronRight,
 } from '../components/icons'
 
-function whatsappUrl(value) {
-  const digits = String(value || '').replace(/\D/g, '')
-  return /^\d{7,15}$/.test(digits) ? 'https://wa.me/' + digits : ''
-}
-
-function facebookUrl(value) {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' &&
-      /^(?:www\.|m\.)?facebook\.com$/.test(url.hostname)
-      ? url.href
-      : ''
-  } catch {
-    return ''
-  }
-}
-
-const contacts = [
+const contactCards = (settings, info) => [
   {
-    label: 'WhatsApp ordering',
+    label: 'WhatsApp-এ অর্ডার',
     icon: MessageCircle,
-    field: 'whatsapp',
-    href: whatsappUrl,
+    info: info.whatsapp,
+    url: info.whatsappHref,
   },
   {
-    label: 'Facebook page',
-    icon: Globe,
-    field: 'facebook',
-    href: facebookUrl,
+    label: 'ফেসবুক পেজ',
+    icon: Facebook,
+    url: info.facebookHref,
   },
   {
-    label: 'Phone support',
+    label: 'ফোনে সহায়তা',
     icon: Phone,
-    field: 'phone',
-    href: (value) =>
-      /^\+?[\d\s()-]{7,24}$/.test(value || '')
-        ? 'tel:' + value.replace(/[^+\d]/g, '')
-        : '',
+    info: info.phone,
+    url: info.phoneHref,
   },
   {
-    label: 'Wholesale inquiry',
+    label: 'পাইকারি কেনাকাটার খোঁজ',
     icon: Package,
-    field: 'wholesale',
-    href: whatsappUrl,
+    info: settings.contact.wholesaleInformation,
+    url: whatsappUrl(settings.contact.wholesale),
     id: 'wholesale',
   },
 ]
 
 export default function Contact() {
   const settings = useOutletContext()
+  const info = businessContact(settings)
   const { hash } = useLocation()
   useEffect(() => {
     if (hash === '#wholesale') {
@@ -69,25 +50,24 @@ export default function Contact() {
   return (
     <div className="container page">
       <div className="breadcrumb">
-        <Link to="/">Home</Link>
-        <ChevronRight size={14} /> Contact
+        <Link to="/">হোম</Link>
+        <ChevronRight size={14} /> যোগাযোগ
       </div>
       <div className="shop-intro">
-        <p className="eyebrow">CUSTOMER CARE</p>
-        <h1>We're here to help</h1>
+        <p className="eyebrow">কাস্টমার কেয়ার</p>
+        <h1>সহায়তার জন্য যোগাযোগ করুন</h1>
         <p lang="bn">অর্ডার, পণ্য ও পাইকারি বিক্রয় সংক্রান্ত যোগাযোগ।</p>
       </div>
-      {settings.address && <p className="muted">{settings.address}</p>}
+      {info.address && <p className="muted">{info.address}</p>}
+      {info.mapHref && (
+        <a className="text-link" href={info.mapHref} target="_blank" rel="noopener noreferrer">
+          মানচিত্রে দেখুন
+        </a>
+      )}
+      {info.emailHref && <p><a className="text-link" href={info.emailHref}>{info.email}</a></p>}
+      {info.support && <p className="muted">{info.support}</p>}
       <div className="contact-grid">
-        {contacts.map(({ label, icon: Icon, field, href, id }) => {
-          const url = href(settings.contact[field])
-          const info =
-            field === 'phone'
-              ? settings.contact.support
-              : field === 'wholesale'
-                ? settings.contact.wholesaleInformation
-                : ''
-          return (
+        {contactCards(settings, info).map(({ label, icon: Icon, info, url, id }) => (
             <article
               className="contact-card"
               key={label}
@@ -99,26 +79,25 @@ export default function Contact() {
               <p>
                 {info ||
                   (url
-                    ? 'Get in touch with our team.'
-                    : 'Contact details are pending verification.')}
+                    ? 'আমাদের সঙ্গে যোগাযোগ করুন।'
+                    : 'যোগাযোগের তথ্য এখনো যোগ করা হয়নি।')}
               </p>
               {url ? (
                 <a
                   className="button button-primary"
                   href={url}
-                  target={label === 'Phone support' ? undefined : '_blank'}
+                  target={url.startsWith('tel:') ? undefined : '_blank'}
                   rel="noopener noreferrer"
                 >
-                  Contact us
+                  যোগাযোগ করুন
                 </a>
               ) : (
                 <button className="button button-outline" disabled>
-                  Currently unavailable
+                  এখন পাওয়া যাচ্ছে না
                 </button>
               )}
             </article>
-          )
-        })}
+        ))}
       </div>
     </div>
   )

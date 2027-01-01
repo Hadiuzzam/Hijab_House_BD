@@ -6,6 +6,19 @@ import { money } from '../config/store'
 import CatalogImage from '../components/CatalogImage'
 import { normalizePhone, submitOrder } from '../services/checkout'
 
+const orderErrors = {
+  'An item or its selected option is unavailable. Review your bag.':
+    'একটি পণ্য বা বাছাই করা রং বা সাইজ এখন পাওয়া যাচ্ছে না। শপিং ব্যাগ দেখে নিন।',
+  'This delivery area is unavailable. Choose another area or contact the store.':
+    'এই এলাকায় এখন ডেলিভারি দেওয়া যাচ্ছে না। অন্য এলাকা বেছে নিন অথবা দোকানে যোগাযোগ করুন।',
+  'Enter a valid Bangladeshi mobile number.':
+    'সঠিক বাংলাদেশি মোবাইল নম্বর দিন।',
+  'Enter a valid quantity for each item.':
+    'প্রতিটি পণ্যের সঠিক পরিমাণ দিন।',
+  'An order can include up to 15 different products. Combine duplicate selections.':
+    'একটি অর্ডারে সর্বোচ্চ ১৫ ধরনের পণ্য নেওয়া যাবে। একই পণ্যের পরিমাণ একসঙ্গে দিন।',
+}
+
 export default function Checkout() {
   const location = useLocation()
   return <CheckoutForm key={location.key} buyNow={location.state?.buyNow} />
@@ -41,7 +54,7 @@ function CheckoutForm({ buyNow }) {
       address: form.get('address').trim(),
     }
     if (!customer.name || !customer.address || !/^01[3-9]\d{8}$/.test(customer.phone)) {
-      setError('Enter your name, delivery address, and a valid Bangladeshi mobile number.')
+      setError('আপনার নাম, ডেলিভারির ঠিকানা ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন।')
       return
     }
     submitting.current = true
@@ -67,11 +80,15 @@ function CheckoutForm({ buyNow }) {
       const { details, code } = failure
       if (code === 'functions/failed-precondition' && details?.reason === 'price-changed') {
         setQuote({ ...details, cartKey })
-        setError('The order amount changed. Review the updated total before placing your order.')
+        setError('অর্ডারের মূল্য বদলেছে। অর্ডার করার আগে নতুন মোট মূল্য দেখে নিন।')
       } else if (['functions/failed-precondition', 'functions/invalid-argument', 'functions/already-exists'].includes(code)) {
-        setError(failure.message)
+        setError(
+          code === 'functions/already-exists'
+            ? 'এই অর্ডারের অনুরোধটি আগে ব্যবহার করা হয়েছে। আবার চেষ্টা করার আগে দোকানে যোগাযোগ করুন।'
+            : orderErrors[failure.message] || 'অর্ডারের তথ্য, পণ্য ও ডেলিভারি এলাকা দেখে আবার চেষ্টা করুন।',
+        )
       } else {
-        setError('We could not confirm your order. Retry with the same details to avoid placing it twice.')
+        setError('অর্ডারটি গ্রহণ করা হয়েছে কি না নিশ্চিত হওয়া যায়নি। একই তথ্য দিয়ে আবার চেষ্টা করুন, যাতে একই অর্ডার দুবার না হয়।')
       }
     } finally {
       submitting.current = false
@@ -81,42 +98,41 @@ function CheckoutForm({ buyNow }) {
   return (
     <div className="container page">
       <div className="breadcrumb">
-        <Link to="/">Home</Link>
+        <Link to="/">হোম</Link>
         <ChevronRight size={14} />
-        <Link to="/cart">Bag</Link>
-        <ChevronRight size={14} /> Checkout
+        <Link to="/cart">শপিং ব্যাগ</Link>
+        <ChevronRight size={14} /> অর্ডার সম্পন্ন করুন
       </div>
-      {!order && <h1>Checkout</h1>}
+      {!order && <h1>অর্ডার সম্পন্ন করুন</h1>}
       {!order && !canDeliver && (
         <div className="notice">
           <Info size={20} />
-          <span>Delivery charges are not configured yet. Please contact the store.</span>
+          <span>ডেলিভারি চার্জ এখনো ঠিক করা হয়নি। দোকানে যোগাযোগ করুন।</span>
         </div>
       )}
       {order ? (
         <section className="confirmation" aria-labelledby="order-success-title">
           <div className="confirmation-check"><Check size={34} aria-hidden="true" /></div>
           <div role="status">
-            <h1 id="order-success-title">Thank you for your order!</h1>
-            <p>Your order has been placed successfully.</p>
+            <h1 id="order-success-title">আপনার অর্ডারের জন্য ধন্যবাদ!</h1>
+            <p>আপনার অর্ডার সফলভাবে গ্রহণ করা হয়েছে।</p>
           </div>
           <p>
-            Our customer care team will contact you shortly to confirm your order
-            and delivery details.
+            অর্ডার ও ডেলিভারির তথ্য নিশ্চিত করতে আমাদের কাস্টমার কেয়ার টিম শীঘ্রই আপনার সঙ্গে যোগাযোগ করবে।
           </p>
           <dl className="confirmation-details">
-            <div><dt>Order reference</dt><dd>{order.orderId}</dd></div>
-            <div><dt>Order total</dt><dd>{money(order.total)}</dd></div>
-            <div><dt>Payment method</dt><dd>Cash on delivery</dd></div>
+            <div><dt>অর্ডার নম্বর</dt><dd>{order.orderId}</dd></div>
+            <div><dt>অর্ডারের সর্বমোট</dt><dd>{money(order.total)}</dd></div>
+            <div><dt>পেমেন্ট পদ্ধতি</dt><dd>ক্যাশ অন ডেলিভারি</dd></div>
           </dl>
-          <Link className="button button-primary" to="/shop">Continue Shopping</Link>
+          <Link className="button button-primary" to="/shop">কেনাকাটা চালিয়ে যান</Link>
         </section>
       ) : !items.length ? (
         <div className="empty">
           <ShoppingBag size={42} />
-          <h2>Your shopping bag is empty</h2>
+          <h2>আপনার শপিং ব্যাগ খালি</h2>
           <Link className="button button-primary" to="/shop">
-            Browse collection
+            সকল পণ্য দেখুন
           </Link>
         </div>
       ) : (
@@ -125,12 +141,12 @@ function CheckoutForm({ buyNow }) {
           onSubmit={placeOrder}
         >
           <div className="checkout-form">
-            <h2>Delivery information</h2>
+            <h2>ডেলিভারির তথ্য</h2>
             <p lang="bn">আপনার নাম, মোবাইল নম্বর ও ঠিকানা দিন।</p>
             {[
-              ['name', 'Full name', 'text', 'name'],
-              ['phone', 'Mobile number', 'tel', 'tel'],
-              ['address', 'Delivery address', 'textarea', 'street-address'],
+              ['name', 'পুরো নাম', 'text', 'name'],
+              ['phone', 'মোবাইল নম্বর', 'tel', 'tel'],
+              ['address', 'ডেলিভারির ঠিকানা', 'textarea', 'street-address'],
             ].map(([name, label, type, autocomplete]) => (
               <label className="form-field" key={name}>
                 {label}
@@ -156,7 +172,7 @@ function CheckoutForm({ buyNow }) {
               </label>
             ))}
             <label className="form-field">
-              Delivery area
+              ডেলিভারি এলাকা
               <select
                 name="area"
                 required
@@ -164,7 +180,7 @@ function CheckoutForm({ buyNow }) {
                 value={areaId}
                 onChange={(event) => setAreaId(event.target.value)}
               >
-                <option value="">Select delivery area</option>
+                <option value="">ডেলিভারি এলাকা বেছে নিন</option>
                 {settings.deliveryAreas.map((area) => (
                   <option
                     key={area.id}
@@ -176,17 +192,16 @@ function CheckoutForm({ buyNow }) {
                 ))}
               </select>
             </label>
-            <h2>Payment method</h2>
+            <h2>পেমেন্ট পদ্ধতি</h2>
             <div className="payment">
               <Banknote />
               <div>
-                <strong>Cash on delivery</strong>
-                <p>ক্যাশ অন ডেলিভারি</p>
+                <strong>ক্যাশ অন ডেলিভারি</strong>
               </div>
             </div>
           </div>
           <aside className="summary">
-            <h2>Order summary</h2>
+            <h2>অর্ডারের হিসাব</h2>
             {items.map((item) => (
               <div className="checkout-item" key={item.lineId}>
                 <CatalogImage
@@ -200,35 +215,35 @@ function CheckoutForm({ buyNow }) {
                   {(item.color || item.size) && (
                     <small>{[item.color, item.size].filter(Boolean).join(' · ')}</small>
                   )}
-                  <small>Qty {item.quantity}</small>
+                  <small>পরিমাণ: {item.quantity}</small>
                 </span>
                 {!currentQuote && <strong>{money(item.quantity * item.price)}</strong>}
               </div>
             ))}
             <div className="summary-line">
-              <span>Subtotal</span>
+              <span>পণ্যের মোট মূল্য</span>
               <strong>{money(displayedSubtotal)}</strong>
             </div>
             <div className="summary-line">
-              <span>Delivery charge</span>
+              <span>ডেলিভারি চার্জ</span>
               <strong>
                 {!areaId
-                  ? 'Select area'
+                  ? 'এলাকা বেছে নিন'
                   : displayedCharge == null
-                    ? 'Unavailable'
+                    ? 'পাওয়া যাচ্ছে না'
                     : money(displayedCharge)}
               </strong>
             </div>
             <div className="summary-total">
-              <span>Total</span>
+              <span>সর্বমোট</span>
               <strong>{displayedCharge == null ? '—' : money(displayedSubtotal + displayedCharge)}</strong>
             </div>
             {error && <p role="alert">{error}</p>}
             <button className="button button-primary" type="submit" disabled={charge == null || busy}>
-              {busy ? 'Placing order…' : 'Place order'}
+              {busy ? 'অর্ডার হচ্ছে…' : 'অর্ডার করুন'}
             </button>
             <Link className="text-link" to="/contact">
-              Contact the store
+              দোকানে যোগাযোগ করুন
             </Link>
           </aside>
         </form>

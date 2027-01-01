@@ -10,13 +10,26 @@ import {
 import { getCategories, getHero, listProducts } from '../services/catalog'
 import CatalogImage from '../components/CatalogImage'
 import { ProductGrid } from '../components/ProductCard'
+import { categoryName } from '../config/store'
 
 const sections = [
-  ['New Arrivals', 'নতুন কালেকশন', 'newArrival', 8],
-  ['Best Selling', 'জনপ্রিয় কালেকশন', 'bestSeller', 4],
-  ['Featured Products', 'বাছাই করা কালেকশন', 'featured', 4],
-  ['Special Offers', 'বিশেষ অফার', 'offers', 4],
+  ['নতুন পণ্য', 'নতুন কালেকশন', 'newArrival', 8],
+  ['জনপ্রিয় পণ্য', 'জনপ্রিয় কালেকশন', 'bestSeller', 4],
+  ['বাছাই করা পণ্য', 'বাছাই করা কালেকশন', 'featured', 4],
+  ['বিশেষ অফার', 'বিশেষ অফার', 'offers', 4],
 ]
+
+function prioritizeVisibleImages(container) {
+  if (!container) return
+  const visibleImages = Array.from(container.querySelectorAll('img')).filter(
+    (image) => {
+      const bounds = image.getBoundingClientRect()
+      return bounds.top < window.innerHeight && bounds.bottom > 0
+    },
+  )
+  if (visibleImages.length) visibleImages[0].fetchPriority = 'high'
+  for (const image of visibleImages) image.loading = 'eager'
+}
 
 function DeferredCollection({ products }) {
   const ref = useRef(null)
@@ -34,11 +47,14 @@ function DeferredCollection({ products }) {
           observer.disconnect()
         }
       },
-      { rootMargin: '360px 0px' },
+      { rootMargin: '160px 0px' },
     )
     observer.observe(ref.current)
     return () => observer.disconnect()
   }, [])
+  useLayoutEffect(() => {
+    if (visible) prioritizeVisibleImages(ref.current)
+  }, [visible, products])
   return (
     <div ref={ref} className={visible ? '' : 'deferred-collection'}>
       {visible && <ProductGrid products={products} />}
@@ -47,8 +63,10 @@ function DeferredCollection({ products }) {
 }
 
 export default function Home() {
-  const [categories, setCategories] = useState([])
+  const [categories, setCategories] = useState(null)
   const categoryGrid = useRef(null)
+  const productAnchor = useRef(null)
+  const [loadProducts, setLoadProducts] = useState(false)
   const [data, setData] = useState(null)
   const [hero, setHero] = useState(null)
   const [error, setError] = useState(false)
@@ -65,8 +83,36 @@ export default function Home() {
         if (active) setCategories(items)
       })
       .catch(() => {
-        if (active) setError(true)
+        if (active) {
+          setCategories([])
+          setError(true)
+        }
       })
+    return () => {
+      active = false
+    }
+  }, [])
+  useEffect(() => {
+    if (!categories || loadProducts) return
+    if (!('IntersectionObserver' in window)) {
+      const frame = requestAnimationFrame(() => setLoadProducts(true))
+      return () => cancelAnimationFrame(frame)
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setLoadProducts(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '160px 0px' },
+    )
+    observer.observe(productAnchor.current)
+    return () => observer.disconnect()
+  }, [categories, loadProducts])
+  useEffect(() => {
+    if (!loadProducts) return
+    let active = true
     Promise.all(
       sections.map((section) =>
         listProducts({ collection: section[2], limit: section[3] }),
@@ -84,18 +130,9 @@ export default function Home() {
     return () => {
       active = false
     }
-  }, [])
+  }, [loadProducts])
   useLayoutEffect(() => {
-    const grid = categoryGrid.current
-    if (!grid) return
-    const visibleImages = Array.from(grid.querySelectorAll('img')).filter(
-      (image) => {
-        const bounds = image.getBoundingClientRect()
-        return bounds.top < window.innerHeight && bounds.bottom > 0
-      },
-    )
-    if (visibleImages.length) visibleImages[0].fetchPriority = 'high'
-    for (const image of visibleImages) image.loading = 'eager'
+    prioritizeVisibleImages(categoryGrid.current)
   }, [categories])
   const destination = hero?.ctaUrl || '/shop'
   const external = /^https:\/\//i.test(destination)
@@ -106,13 +143,13 @@ export default function Home() {
         <div className="hero">
           <div className="hero-content">
             <div className="hero-kicker">
-              <span /> MODEST FASHION, REFINED
+              <span /> শালীন ও মার্জিত পোশাক
             </div>
             <h1>
               {hero?.heading || (
                 <>
-                  Grace in every
-                  <br className="desktop-break" /> <em>little detail.</em>
+                  প্রতিটি সাজে
+                  <br className="desktop-break" /> <em>মার্জিত সৌন্দর্য</em>
                 </>
               )}
             </h1>
@@ -125,11 +162,11 @@ export default function Home() {
                 className="button button-primary hero-button"
                 href={destination}
               >
-                {hero?.ctaText || 'Explore collection'} <ArrowRight size={19} />
+                {hero?.ctaText || 'এখনই কিনুন'} <ArrowRight size={19} />
               </a>
             ) : (
               <Link className="button button-primary hero-button" to={internal}>
-                {hero?.ctaText || 'Explore collection'} <ArrowRight size={19} />
+                {hero?.ctaText || 'এখনই কিনুন'} <ArrowRight size={19} />
               </Link>
             )}
           </div>
@@ -147,15 +184,15 @@ export default function Home() {
           </div>
         </div>
       </section>
-      {categories.length > 0 && (
+      {categories?.length > 0 && (
         <section className="container categories-section">
           <div className="section-head">
             <div>
-              <p className="eyebrow">EXPLORE YOUR STYLE</p>
-              <h2>Shop by Category</h2>
+              <p className="eyebrow">পছন্দের পণ্য খুঁজুন</p>
+              <h2>ক্যাটাগরি অনুযায়ী পণ্য</h2>
             </div>
             <Link className="text-link" to="/shop">
-              View all <ChevronRight size={16} />
+              সবগুলো দেখুন <ChevronRight size={16} />
             </Link>
           </div>
           <div className="category-grid" ref={categoryGrid}>
@@ -173,8 +210,7 @@ export default function Home() {
                   loading="lazy"
                 />
                 <div>
-                  <h3>{category.name}</h3>
-                  <span lang="bn">{category.bangla}</span>
+                  <h3>{categoryName(category)}</h3>
                 </div>
                 <ChevronRight size={18} />
               </Link>
@@ -184,29 +220,29 @@ export default function Home() {
       )}
       {error && (
         <section className="container empty">
-          <h2>Collection temporarily unavailable</h2>
-          <p>Please try again later.</p>
+          <h2>এখন পণ্য দেখানো যাচ্ছে না</h2>
+          <p>কিছুক্ষণ পরে আবার চেষ্টা করুন।</p>
         </section>
       )}
       {data?.browse.length > 0 && (
         <section className="container product-section">
           <div className="section-head">
-            <h2>Shop the collection</h2>
+            <h2>আমাদের পণ্য দেখুন</h2>
             <Link className="text-link" to="/shop">
-              View all <ChevronRight size={16} />
+              সবগুলো দেখুন <ChevronRight size={16} />
             </Link>
           </div>
-          <ProductGrid products={data.browse} eagerCount={4} />
+          <DeferredCollection products={data.browse} />
         </section>
       )}
       {data &&
         !data.browse.length &&
         !data.results.some((result) => result.items.length) && (
           <section className="container empty">
-            <h2>Our collection is being prepared</h2>
-            <p>Check back when the catalog becomes available.</p>
+            <h2>আমাদের সংগ্রহ তৈরি হচ্ছে</h2>
+            <p>নতুন পণ্য দেখতে পরে আবার আসুন।</p>
             <Link className="button button-outline" to="/contact">
-              Contact us
+              যোগাযোগ করুন
             </Link>
           </section>
         )}
@@ -229,45 +265,38 @@ export default function Home() {
                     className="text-link"
                     to={`/shop?collection=${collection}`}
                   >
-                    View all <ChevronRight size={16} />
+                    সবগুলো দেখুন <ChevronRight size={16} />
                   </Link>
                 </div>
-                {index === 0 ? (
-                  <ProductGrid
-                    products={data.results[index].items}
-                    eagerCount={4}
-                  />
-                ) : (
-                  <DeferredCollection products={data.results[index].items} />
-                )}
+                <DeferredCollection products={data.results[index].items} />
               </section>
             ),
         )}
-      <section className="service-section">
+      <section className="service-section" ref={productAnchor}>
         <div className="container service-grid">
           <div>
             <Truck />
             <span>
-              <strong>Delivery information</strong>
+              <strong>ডেলিভারির তথ্য</strong>
               <small>
                 {settings.deliveryInformation ||
-                  'Choose your delivery area at checkout'}
+                  'অর্ডারের সময় ডেলিভারি এলাকা বেছে নিন'}
               </small>
             </span>
           </div>
           <div>
             <Banknote />
             <span>
-              <strong>Cash on delivery</strong>
-              <small>Pay when your order arrives</small>
+              <strong>ক্যাশ অন ডেলিভারি</strong>
+              <small>পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন</small>
             </span>
           </div>
           <div>
             <Headphones />
             <span>
-              <strong>Customer support</strong>
+              <strong>সহায়তা</strong>
               <small>
-                <Link to="/contact">Contact and wholesale inquiries</Link>
+                <Link to="/contact">যোগাযোগ ও পাইকারি কেনাকাটার তথ্য</Link>
               </small>
             </span>
           </div>

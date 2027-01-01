@@ -16,19 +16,19 @@ export default function Cart() {
   return (
     <div className="container page">
       <div className="breadcrumb">
-        <Link to="/">Home</Link>
-        <ChevronRight size={14} /> Shopping bag
+        <Link to="/">হোম</Link>
+        <ChevronRight size={14} /> শপিং ব্যাগ
       </div>
       <h1>
-        Your shopping bag <span className="muted">({count})</span>
+        আপনার শপিং ব্যাগ <span className="muted">({count})</span>
       </h1>
       {!items.length ? (
         <div className="empty">
           <ShoppingBag size={45} />
-          <h2>Your bag is empty</h2>
-          <p>Discover styles you'll love.</p>
+          <h2>আপনার শপিং ব্যাগ খালি</h2>
+          <p>পছন্দের পণ্য খুঁজে নিন।</p>
           <Link to="/shop" className="button button-primary">
-            Continue shopping <ArrowRight size={18} />
+            কেনাকাটা চালিয়ে যান <ArrowRight size={18} />
           </Link>
         </div>
       ) : (
@@ -62,7 +62,7 @@ export default function Cart() {
                   <strong>{money(item.price * item.quantity)}</strong>
                   <button
                     className="icon-button"
-                    aria-label={`Remove ${item.name}`}
+                    aria-label={`ব্যাগ থেকে ${item.name} সরান`}
                     onClick={() => remove(item.lineId)}
                   >
                     <Trash2 size={19} />
@@ -71,25 +71,25 @@ export default function Cart() {
               </article>
             ))}
             <Link to="/shop" className="text-link continue-link">
-              ← Continue shopping
+              ← কেনাকাটা চালিয়ে যান
             </Link>
           </div>
           <aside className="summary">
-            <h2>Order summary</h2>
+            <h2>অর্ডারের হিসাব</h2>
             <div className="summary-line">
-              <span>Subtotal</span>
+              <span>পণ্যের মোট মূল্য</span>
               <strong>{money(subtotal)}</strong>
             </div>
             <div className="summary-line">
-              <span>Delivery</span>
-              <span>At checkout</span>
+              <span>ডেলিভারি চার্জ</span>
+              <span>এলাকা বাছাইয়ের পর জানা যাবে</span>
             </div>
             <div className="summary-total">
-              <span>Subtotal</span>
+              <span>পণ্যের মোট মূল্য</span>
               <strong>{money(subtotal)}</strong>
             </div>
             <Link className="button button-primary" to="/checkout">
-              Proceed to checkout <ArrowRight size={18} />
+              অর্ডার সম্পন্ন করুন <ArrowRight size={18} />
             </Link>
           </aside>
         </div>

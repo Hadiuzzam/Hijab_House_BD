@@ -3,12 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Search, ChevronRight } from '../components/icons'
 import { getCategories, listProducts } from '../services/catalog'
 import { ProductGrid } from '../components/ProductCard'
+import { categoryName } from '../config/store'
 
 const labels = {
-  newArrival: 'New Arrivals',
-  bestSeller: 'Best Selling',
-  featured: 'Featured Products',
-  offers: 'Special Offers',
+  newArrival: 'নতুন পণ্য',
+  bestSeller: 'সবচেয়ে বেশি বিক্রি হয়েছে',
+  featured: 'বাছাই করা পণ্য',
+  offers: 'বিশেষ অফার',
 }
 
 export default function Shop() {
@@ -87,17 +88,17 @@ export default function Shop() {
     }
   }
   const title =
-    categories.find((item) => item.id === category)?.name ||
+    categoryName(categories.find((item) => item.id === category)) ||
     labels[collection] ||
-    'All Products'
+    'সকল পণ্য'
   return (
     <div className="container page">
       <div className="breadcrumb">
-        <Link to="/">Home</Link>
-        <ChevronRight size={14} /> Shop
+        <Link to="/">হোম</Link>
+        <ChevronRight size={14} /> সকল পণ্য
       </div>
       <div className="shop-intro">
-        <p className="eyebrow">THE COLLECTION</p>
+        <p className="eyebrow">আমাদের সংগ্রহ</p>
         <h1>{title}</h1>
         <p lang="bn">আপনার পছন্দের পোশাক খুঁজে নিন।</p>
       </div>
@@ -107,7 +108,7 @@ export default function Shop() {
             className={!category ? 'selected' : ''}
             onClick={() => change('category', '')}
           >
-            All
+            সব
           </button>
           {categories.map((item) => (
             <button
@@ -115,7 +116,7 @@ export default function Shop() {
               className={category === item.id ? 'selected' : ''}
               onClick={() => change('category', item.id)}
             >
-              {item.name}
+              {categoryName(item)}
             </button>
           ))}
         </div>
@@ -123,29 +124,29 @@ export default function Shop() {
           <label className="search-box">
             <Search size={18} />
             <input
-              aria-label="Filter products"
-              placeholder="Search collection"
+              aria-label="পণ্য খুঁজুন"
+              placeholder="পণ্য খুঁজুন"
               value={query}
               onChange={(event) => change('q', event.target.value)}
             />
           </label>
           <select
-            aria-label="Sort products"
+            aria-label="পণ্য সাজান"
             value={sort}
             onChange={(event) => change('sort', event.target.value)}
           >
-            <option value="">Recommended</option>
-            <option value="price-asc">Price: low to high</option>
-            <option value="price-desc">Price: high to low</option>
+            <option value="">বাছাই করা ক্রম</option>
+            <option value="price-asc">দাম: কম থেকে বেশি</option>
+            <option value="price-desc">দাম: বেশি থেকে কম</option>
           </select>
         </div>
       </div>
       <p className="results-count">
         {result
-          ? `${result.items.length} products shown`
+          ? `${result.items.length}টি পণ্য দেখানো হচ্ছে`
           : error
             ? ''
-            : 'Loading collection…'}
+            : 'পণ্য লোড হচ্ছে…'}
       </p>
       {result?.items.length > 0 ? (
         <>
@@ -157,11 +158,11 @@ export default function Shop() {
                 disabled={loading === key}
                 onClick={loadMore}
               >
-                {loading === key ? 'Loading…' : 'Load more products'}
+                {loading === key ? 'লোড হচ্ছে…' : 'আরও পণ্য দেখুন'}
               </button>
               {current?.moreError && (
                 <small role="alert">
-                  More products could not be loaded. Please try again.
+                  আরও পণ্য লোড করা যায়নি। আবার চেষ্টা করুন।
                 </small>
               )}
             </div>
@@ -169,22 +170,22 @@ export default function Shop() {
         </>
       ) : error ? (
         <div className="empty" role="alert">
-          <h2>Collection temporarily unavailable</h2>
+          <h2>এখন পণ্য দেখানো যাচ্ছে না</h2>
           <button
             className="button button-outline"
             onClick={() => window.location.reload()}
           >
-            Try again
+            আবার চেষ্টা করুন
           </button>
         </div>
       ) : (
         result && (
           <div className="empty">
             <Search size={36} />
-            <h2>No products found</h2>
-            <p>Try another search or browse all products.</p>
+            <h2>কোনো পণ্য পাওয়া যায়নি</h2>
+            <p>অন্যভাবে খুঁজুন অথবা সকল পণ্য দেখুন।</p>
             <Link className="button button-primary" to="/shop">
-              Browse all
+              সকল পণ্য দেখুন
             </Link>
           </div>
         )
