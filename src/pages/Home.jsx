@@ -9,17 +9,6 @@ import { collectionProducts, getBanners, getCategories, getPublishedProducts } f
 
 const sectionSize = 12
 
-function prioritizeVisibleImages(container) {
-  const visible = Array.from(container?.querySelectorAll('img') ?? []).filter((image) => {
-    const { top, bottom, left, right } = image.getBoundingClientRect()
-    const frame = container.getBoundingClientRect()
-    return top < window.innerHeight && bottom > 0 &&
-      left < Math.min(window.innerWidth, frame.right) && right > Math.max(0, frame.left)
-  })
-  if (visible.length) visible[0].fetchPriority = 'high'
-  for (const image of visible) image.loading = 'eager'
-}
-
 function useNearViewport(ref, enabled = true) {
   const [visible, setVisible] = useState(() => !('IntersectionObserver' in window))
   useEffect(() => {
@@ -36,10 +25,6 @@ function useNearViewport(ref, enabled = true) {
 function ProductShelf({ title, to, products }) {
   const ref = useRef(null)
   const visible = useNearViewport(ref)
-  useLayoutEffect(() => {
-    if (visible) prioritizeVisibleImages(ref.current)
-  }, [visible, products])
-
   return (
     <section className="container product-section">
       <div className="section-head">
@@ -60,12 +45,15 @@ const categoryPath = ({ id }) => '/shop?category=' + encodeURIComponent(id)
 export default function Home() {
   const [categories, setCategories] = useState(null)
   const [banners, setBanners] = useState(null)
+  const [bannerReady, setBannerReady] = useState(false)
+  const [visibleCategories, setVisibleCategories] = useState(() => new Set())
   const [products, setProducts] = useState(null)
   const [error, setError] = useState(false)
   const shortcuts = useRef(null)
   const productAnchor = useRef(null)
   const categoryShelves = useRef(null)
-  const loadProducts = useNearViewport(productAnchor, categories !== null && banners !== null)
+  const firstScreenReady = bannerReady || banners?.length === 0
+  const loadProducts = useNearViewport(productAnchor, categories !== null && firstScreenReady)
 
   useEffect(() => {
     let active = true
@@ -86,18 +74,29 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    if (!loadProducts) return
+    if (!firstScreenReady || !loadProducts) return
     let active = true
     getPublishedProducts().then(
       (items) => { if (active) setProducts(items) },
       () => { if (active) setError(true) },
     )
     return () => { active = false }
-  }, [loadProducts])
+  }, [firstScreenReady, loadProducts])
 
-  useLayoutEffect(() => {
-    prioritizeVisibleImages(shortcuts.current)
-  }, [categories, banners])
+  const observeCategories = 'IntersectionObserver' in window
+  useEffect(() => {
+    if (!shortcuts.current || !observeCategories) return
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting)
+      if (!visible.length) return
+      visible.forEach((entry) => observer.unobserve(entry.target))
+      setVisibleCategories((previous) => new Set([
+        ...previous, ...visible.map(({ target }) => target.dataset.category),
+      ]))
+    })
+    shortcuts.current.querySelectorAll('[data-category]').forEach((card) => observer.observe(card))
+    return () => observer.disconnect()
+  }, [categories, observeCategories])
 
   useLayoutEffect(() => {
     const shelves = categoryShelves.current
@@ -118,7 +117,7 @@ export default function Home() {
       <h1 className="sr-only">Hijab House BD</h1>
       {(banners === null || banners.length > 0) && (
         <div className="container banner-wrap">
-          {banners ? <BannerSlider banners={banners} /> : <div className="banner-frame" aria-hidden="true" />}
+          {banners ? <BannerSlider banners={banners} onReady={setBannerReady} /> : <div className="banner-frame" aria-hidden="true" />}
         </div>
       )}
       {categories?.length > 0 && (
@@ -131,8 +130,15 @@ export default function Home() {
           </div>
           <div className="category-strip" ref={shortcuts}>
             {categories.slice(0, 8).map((category) => (
-              <Link className="category-card" to={categoryPath(category)} key={category.id}>
-                <CatalogImage src={category.image} alt="" width="320" height="320" loading="lazy" />
+              <Link className="category-card" to={categoryPath(category)} key={category.id} data-category={category.id}>
+                <CatalogImage
+                  src={!observeCategories || visibleCategories.has(category.id) ? category.image : ''}
+                  alt=""
+                  width="320"
+                  height="320"
+                  loading={observeCategories ? 'eager' : 'lazy'}
+                  fetchPriority={firstScreenReady ? 'high' : 'auto'}
+                />
                 <h3>{categoryName(category)}</h3>
               </Link>
             ))}

@@ -16,7 +16,7 @@ import {
   LayoutGrid,
   Package,
   Tag,
-  CheckCircle,
+  ChevronRight,
   Truck,
   Banknote,
   Headphones,
@@ -54,24 +54,76 @@ function SearchForm() {
   )
 }
 
-const navigation = [
+const desktopLinks = [
   ['হোম', '/'],
   ['সকল পণ্য', '/shop'],
-  ['যোগাযোগ', '/contact'],
-  ['অফার', '/shop?collection=offers'],
+  ['নতুন পণ্য', '/shop?collection=newArrival'],
 ]
 
 const mobileLinks = [
   ['হোম', '/', House],
   ['সকল পণ্য', '/shop', ShoppingBag],
   ['নতুন পণ্য', '/shop?collection=newArrival', Package],
-  ['জনপ্রিয় পণ্য', '/shop?collection=bestSeller', CheckCircle],
   ['অফার', '/shop?collection=offers', Tag],
   ['সকল ক্যাটাগরি', '/#categories', LayoutGrid],
 ]
 
+function DesktopCategories({ categoryLinks }) {
+  const [open, setOpen] = useState(false)
+  const dropdown = useRef(null)
+  const trigger = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event) => {
+      if (!dropdown.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
+
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return (
+    <div
+      className="desktop-categories"
+      ref={dropdown}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault()
+          close()
+        }
+      }}
+    >
+      <button
+        className="desktop-category-toggle"
+        ref={trigger}
+        type="button"
+        aria-expanded={open}
+        aria-controls="desktop-category-list"
+        onClick={() => setOpen(!open)}
+      >
+        সকল ক্যাটাগরি <ChevronRight size={14} aria-hidden="true" />
+      </button>
+      <ul className="desktop-category-panel" id="desktop-category-list" hidden={!open}>
+        <li><Link to="/#categories" onClick={close}>সব ক্যাটাগরি দেখুন</Link></li>
+        {categoryLinks.map(([label, url]) => (
+          <li key={url}><Link to={url} onClick={close}>{label}</Link></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function Layout() {
   const [menu, setMenu] = useState(false)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const drawer = useRef(null)
   const closeMenu = () => drawer.current?.close()
   const { count } = useCart()
@@ -82,11 +134,7 @@ export default function Layout() {
     categoryName(category),
     '/shop?category=' + encodeURIComponent(category.id),
   ])
-  const desktopLinks = [
-    ...navigation.slice(0, 2),
-    ...categoryLinks.slice(0, 4),
-    navigation[2],
-  ]
+  const footerLinks = [desktopLinks[1], ...categoryLinks.slice(0, 4)]
   useEffect(() => {
     let mounted = true
     getSettings()
@@ -133,6 +181,7 @@ export default function Layout() {
             aria-controls="mobile-navigation"
             aria-expanded={menu}
             onClick={() => {
+              setCategoriesOpen(false)
               drawer.current.showModal()
               setMenu(true)
             }}
@@ -161,20 +210,18 @@ export default function Layout() {
         </div>
         <nav className="desktop-nav" aria-label="প্রধান মেনু">
           <div className="container nav-inner">
-            {desktopLinks.map(([label, url]) => (
-              <NavLink
-                key={url}
-                className={
-                  location.pathname + location.search === url
-                    ? 'active-nav'
-                    : ''
-                }
-                to={url}
-                end
-              >
-                {label}
-              </NavLink>
-            ))}
+            {desktopLinks.map(([label, url]) => {
+              const active = location.pathname + location.search === url
+              return (
+                <Link key={url} to={url} className={active ? 'active-nav' : undefined} aria-current={active ? 'page' : undefined}>
+                  {label}
+                </Link>
+              )
+            })}
+            <DesktopCategories categoryLinks={categoryLinks} />
+            <NavLink to="/contact" end className={({ isActive }) => isActive ? 'active-nav' : undefined}>
+              যোগাযোগ
+            </NavLink>
             <Link className="offer-nav" to="/shop?collection=offers">
               অফার
             </Link>
@@ -205,8 +252,18 @@ export default function Layout() {
               </ul>
               {categoryLinks.length > 0 && (
                 <div className="mobile-nav-categories">
-                  <h2 id="mobile-category-heading">পণ্যের ক্যাটাগরি</h2>
-                  <ul aria-labelledby="mobile-category-heading">
+                  <h2 id="mobile-category-heading">
+                    <button
+                      className="mobile-category-toggle"
+                      type="button"
+                      aria-expanded={categoriesOpen}
+                      aria-controls="mobile-category-list"
+                      onClick={() => setCategoriesOpen(!categoriesOpen)}
+                    >
+                      পণ্যের ক্যাটাগরি <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  </h2>
+                  <ul id="mobile-category-list" aria-labelledby="mobile-category-heading" hidden={!categoriesOpen}>
                     {categoryLinks.map(([label, url]) => (
                       <li key={url}>
                         <Link to={url} onClick={closeMenu}>{label}</Link>
@@ -262,7 +319,7 @@ export default function Layout() {
           </div>
           <div>
             <h3>পণ্য দেখুন</h3>
-            {desktopLinks.slice(1, -1).map(([label, url]) => (
+            {footerLinks.map(([label, url]) => (
               <Link to={url} key={url}>
                 {label}
               </Link>

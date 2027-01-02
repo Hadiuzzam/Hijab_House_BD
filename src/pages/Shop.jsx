@@ -50,15 +50,12 @@ export default function Shop() {
     }
   }, [category, query, collection, sort, key])
   const change = (name, value) =>
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous)
-        if (value) next.set(name, value)
-        else next.delete(name)
-        return next
-      },
-      { replace: name === 'q' },
-    )
+    setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      if (value) next.set(name, value)
+      else next.delete(name)
+      return next
+    })
   const loadMore = async () => {
     setLoading(key)
     try {
@@ -92,54 +89,34 @@ export default function Shop() {
     labels[collection] ||
     'সকল পণ্য'
   return (
-    <div className="container page">
+    <div className="container page shop-page">
       <div className="breadcrumb">
         <Link to="/">হোম</Link>
         <ChevronRight size={14} /> সকল পণ্য
       </div>
-      <div className="shop-intro">
-        <p className="eyebrow">আমাদের সংগ্রহ</p>
-        <h1>{title}</h1>
-        <p lang="bn">আপনার পছন্দের পোশাক খুঁজে নিন।</p>
-      </div>
+      <h1>{title}</h1>
       <div className="shop-controls">
-        <div className="filter-tabs">
-          <button
-            className={!category ? 'selected' : ''}
-            onClick={() => change('category', '')}
-          >
-            সব
-          </button>
+        <select
+          aria-label="ক্যাটাগরি"
+          value={category}
+          onChange={(event) => change('category', event.target.value)}
+        >
+          <option value="">সব ক্যাটাগরি</option>
           {categories.map((item) => (
-            <button
-              key={item.id}
-              className={category === item.id ? 'selected' : ''}
-              onClick={() => change('category', item.id)}
-            >
+            <option key={item.id} value={item.id}>
               {categoryName(item)}
-            </button>
+            </option>
           ))}
-        </div>
-        <div className="filter-inputs">
-          <label className="search-box">
-            <Search size={18} />
-            <input
-              aria-label="পণ্য খুঁজুন"
-              placeholder="পণ্য খুঁজুন"
-              value={query}
-              onChange={(event) => change('q', event.target.value)}
-            />
-          </label>
-          <select
-            aria-label="পণ্য সাজান"
-            value={sort}
-            onChange={(event) => change('sort', event.target.value)}
-          >
-            <option value="">বাছাই করা ক্রম</option>
-            <option value="price-asc">দাম: কম থেকে বেশি</option>
-            <option value="price-desc">দাম: বেশি থেকে কম</option>
-          </select>
-        </div>
+        </select>
+        <select
+          aria-label="পণ্য সাজান"
+          value={sort}
+          onChange={(event) => change('sort', event.target.value)}
+        >
+          <option value="">বাছাই করা ক্রম</option>
+          <option value="price-asc">দাম: কম থেকে বেশি</option>
+          <option value="price-desc">দাম: বেশি থেকে কম</option>
+        </select>
       </div>
       <p className="results-count">
         {result
